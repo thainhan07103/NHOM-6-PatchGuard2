@@ -1,0 +1,42 @@
+# === AI guides nội bộ (KHÔNG push lên GitHub) ===
+.ai_guides/
+# Bỏ comment dòng dưới nếu nhóm không muốn đẩy thư mục memory/ lên GitHub
+# memory/
+
+# === Môi trường Python local ===
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# === Jupyter / VS Code / OS ===
+.ipynb_checkpoints/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# === Dữ liệu lớn, checkpoint & repo gốc clone trên Colab (tránh push >100MB) ===
+data/
+datasets/
+checkpoints/
+PatchGuard/
+*.pth
+*.pt
+*.ckpt
+*.h5
+*.onnx
+*.bin
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+
+# === File tạm Word / PowerPoint / Excel ===
+~$*.docx
+~$*.pptx
+~$*.xlsx

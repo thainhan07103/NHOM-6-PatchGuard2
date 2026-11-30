@@ -11,6 +11,19 @@ Thư mục này lưu trữ toàn bộ ngữ cảnh, quyết định kỹ thuật
 | [`claims_and_results.md`](claims_and_results.md) | Danh sách 2–4 claim đã chọn, bảng so sánh Gốc vs Tái lập (`mean ± std`), và thiết kế + kết quả thực nghiệm mở rộng. | Ngay sau khi chốt claim và sau mỗi lần chạy xong notebook trên Colab. |
 | [`error_and_ai_log.md`](error_and_ai_log.md) | Nhật ký lỗi & cách khắc phục, bảng phân công chi tiết, kê khai sử dụng AI — xuất thẳng thành tài liệu kèm theo khi nộp. | Ngay khi gặp lỗi môi trường/code hoặc dùng AI hỗ trợ một phần việc cụ thể. |
 
+## Trạng thái Tiến độ (Live Tracker)
+
+| Giai đoạn / Hạng mục | Trạng thái | Chi tiết & Việc tiếp theo |
+| :--- | :--- | :--- |
+| **Phase 0: Khung repo, `.gitignore`, `.ai_guides/`** | Hoàn tất tạo file | Chờ người dùng `git add / commit / push` lên `main` và gửi `.ai_guides/` cho 2 bạn còn lại. |
+| **Phase 1: `notebooks/01_setup_and_check.ipynb`** | Đã tạo notebook | Mở trên VS Code + Colab GPU T4 → Run All → tải checkpoint CIFAR-10 vào Drive → dán output Cell 3–6. |
+| **Phase 2: `notebooks/02_reproduce_cifar10.ipynb`** | Chưa làm | Chờ output Cell 3–6 từ Phase 1 để khớp chính xác flag của `inspire-group/PatchGuard`. |
+| **Phase 3: `notebooks/03_extension_cifar10.ipynb`** | Chưa làm | Đã chốt **Hướng 1** (stress-test patch > 2,4%, over-conservative mask, inference latency ms/ảnh). |
+| **Phase 4: `notebooks/04_analyze_and_plot.ipynb`** | Chưa làm | Tổng hợp log JSON → `mean ± std`, kiểm chứng sai lệch, vẽ hình 300 DPI vào `report/figures/`. |
+| **Phase 5: Demo, `README.md`, Bài báo, Slides, Excel Nhật ký** | Chưa làm | Xuất Nhật ký thực nghiệm thành file Excel `report/Nhom6_PatchGuard_NhatKyThucNghiem.xlsx`. |
+
+---
+
 ## Quy ước cập nhật sau mỗi lần chạy thực nghiệm
 
 1. **Không sửa số liệu cho khớp bài gốc:** Mọi kết quả tái lập và mở rộng phải ghi đúng theo log thô (kể cả khi không tái lập được).

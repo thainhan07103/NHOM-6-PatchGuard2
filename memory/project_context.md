@@ -1,6 +1,7 @@
 # Ngữ cảnh Dự án: Tái lập & Mở rộng PatchGuard
 
 ## 1. Thông tin chung
+- **Nhóm thực hiện:** Nhóm 6 · **Kho mã GitHub:** https://github.com/thainhan07103/NHOM-6-PatchGuard2.git
 - **Môn học:** Chuyên đề Chính sách và quản trị an ninh mạng (CTC003) — tỷ trọng 40% điểm môn học.
 - **Đề tài đã chọn:** Đề tài 14 — *PatchGuard: A Provably Robust Defense against Adversarial Patches via Small Receptive Fields and Masking* (USENIX Security 2021).
   - Bài báo gốc: `DeBai/sec21-xiang.pdf` · Slides gốc: `DeBai/sec21_slides_xiang.pdf`
@@ -26,7 +27,8 @@
    - Định dạng: Chọn 1 trong 2 mẫu — *Tạp chí Khoa học Đại học Cần Thơ* (Tiếng Việt; tên bài, tác giả/đơn vị, tóm tắt, từ khóa song ngữ Việt–Anh; dấu `,` thập phân, dấu `.` hàng nghìn) hoặc *CTU Journal of Innovation and Sustainable Development* (Tiếng Anh; viết tắt ≥ 3 lần phải định nghĩa trong tóm tắt; dấu `.` thập phân, `,` hàng nghìn).
    - Quy cách: Tối đa **15 trang**, **không có phụ lục trong bài**, tóm tắt ≤ 200 từ (in nghiêng, không trích dẫn), 4–6 từ khóa (in nghiêng, xếp theo thứ tự chữ cái), bảng ≤ 7 cột dữ liệu, trích dẫn & TLTK chuẩn **APA**.
    - Cấu trúc: Tên bài & Tác giả → Tóm tắt & Từ khóa → 1. Giới thiệu → 2. Phương pháp → 3. Kết quả và Thảo luận → 4. Kết luận → Lời cảm tạ (nếu có) → Tài liệu tham khảo.
-2. **Tài liệu kèm theo (file riêng do mẫu Tạp chí không cho phép phụ lục):**
+2. **Tài liệu kèm theo (file Excel `.xlsx` riêng do mẫu Tạp chí không cho phép phụ lục):**
+   - Định dạng nhóm chọn: **Excel (`.xlsx`)** — dự kiến `report/Nhom6_PatchGuard_NhatKyThucNghiem.xlsx` gồm các sheet: `NhatKyLoi`, `PhanCongCongViec`, `KeKhaiAI` (kèm sheet `LogThucNghiem` nếu cần).
    - Nhật ký lỗi và cách khắc phục.
    - Bảng phân công công việc.
    - Kê khai sử dụng AI (công cụ, phần sử dụng, cách kiểm chứng).

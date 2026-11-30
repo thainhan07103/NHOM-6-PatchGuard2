@@ -31,11 +31,13 @@ Quy trình này tuân thủ nguyên tắc: **toàn bộ code thực thi chạy h
 
 **Mục tiêu:** Chuẩn bị cấu trúc thư mục sạch và `.gitignore` trước khi tạo các notebook.
 
-1. Tạo cấu trúc thư mục trong `BTNhom/`:
+1. Tạo cấu trúc thư mục trong `NHOM 6-PatchGuard2/`:
    - `notebooks/` — chứa toàn bộ `.ipynb` chạy trên Colab.
    - `logs/reproduce/` và `logs/extension/` — lưu log thô (`.txt`, `.json`, `.csv`) đồng bộ từ Colab về để commit Git.
    - `report/figures/` — lưu biểu đồ, bài báo Word/PDF, slides, tài liệu kèm theo.
-2. Tạo `.gitignore` bỏ qua: `.venv/`, `data/`, `checkpoints/`, `*.pth`, `*.pt`, `*.tar*`, `__pycache__/`, `.ipynb_checkpoints/`.
+   - `docs/` — tài liệu phương pháp, sơ đồ thuật toán.
+   - `.ai_guides/` — bộ file hướng dẫn chuẩn cho 3 phiên AI (nằm trong `.gitignore`, chia sẻ nội bộ nhóm).
+2. Tạo `.gitignore` bỏ qua: `.ai_guides/`, `.venv/`, `data/`, `checkpoints/`, `PatchGuard/`, `*.pth`, `*.pt`, `*.tar*`, `__pycache__/`, `.ipynb_checkpoints/`.
 3. **Local `.venv` (chỉ tạo khi cần):** Không cài thư viện chạy model hay phân tích ở local; chỉ khởi tạo `.venv` nếu cần chạy script Python (ví dụ `nbformat`) để build/validate file `.ipynb`.
 4. Kết nối GitHub/GitLab của nhóm để ghi nhận commit đều đặn theo từng thành viên (tiêu chí **G**).
 
@@ -69,7 +71,7 @@ Quy trình này tuân thủ nguyên tắc: **toàn bộ code thực thi chạy h
    - Đặt seed cố định (`42, 123, 456`) và chạy tối thiểu **3 lần** cho các bước có yếu tố ngẫu nhiên (đồng thời kiểm chứng tính tất định của Algorithm 2) để lấy `mean ± std`.
 3. **Xuất log thô & cập nhật memory:**
    - Lưu stdout/JSON theo quy ước: `logs/reproduce/<phuong_phap>_cifar10_patch<size>_seed<seed>.json` (hoặc `.txt`).
-   - Đồng bộ về `BTNhom/logs/reproduce/` và cập nhật ngay bảng đối chiếu trong `memory/claims_and_results.md`.
+   - Đồng bộ về `NHOM 6-PatchGuard2/logs/reproduce/` và cập nhật ngay bảng đối chiếu trong `memory/claims_and_results.md`.
 
 ---
 
@@ -112,3 +114,31 @@ Quy trình này tuân thủ nguyên tắc: **toàn bộ code thực thi chạy h
    - [ ] `logs/` và `memory/` khớp 100% số liệu trong bài báo & slides?
    - [ ] Không đẩy dataset/checkpoint nặng hay `.venv/` lên Git?
    - [ ] Lịch sử commit có đủ thành viên khớp với bảng phân công?
+
+---
+
+## Phân công Git, Nhánh & Quy tắc Commit (3 thành viên)
+
+| Thành viên | Nhánh Git | File sở hữu & Commit (1 người / 1 `.ipynb`, tránh conflict) |
+| :--- | :--- | :--- |
+| **TV1** *(Phương pháp & Demo)* | `feat/tv1-method-demo` | `docs/*`, `notebooks/05_demo_patchguard.ipynb`, `README.md` (phần tổng quan phương pháp), phần của TV1 trong `memory/error_and_ai_log.md` |
+| **TV2** *(Setup & Tái lập)* | `feat/tv2-reproduce` | `.gitignore`, `notebooks/01_setup_and_check.ipynb`, `logs/requirements_colab.txt`, `notebooks/02_reproduce_cifar10.ipynb`, `logs/reproduce/*`, `README.md` (hướng dẫn chạy 1 lệnh), nhật ký lỗi cài đặt |
+| **TV3** *(Mở rộng & Đánh giá)* | `feat/tv3-extension-eval` | `notebooks/03_extension_cifar10.ipynb`, `logs/extension/*`, `notebooks/04_analyze_and_plot.ipynb`, `report/figures/*`, bảng đối chiếu & phân tích sai khác trong `memory/claims_and_results.md` |
+
+- **Quy tắc Git:**
+  - Chia nhỏ commit theo từng mốc (4–6 commit/người).
+  - Cài đúng `user.name` và `user.email` khớp tài khoản GitHub trên máy từng thành viên.
+  - Không để 2 người sửa cùng 1 file `.ipynb`.
+  - Khi gộp nhánh vào `main`, dùng **Merge commit** (*không dùng Squash & Merge*) để giữ nguyên tên tác giả từng commit cho tiêu chí **G**.
+
+---
+
+## Chuẩn thống nhất Code giữa 3 phiên AI (`.ai_guides/` — không commit)
+
+Thư mục `.ai_guides/` nằm trong `.gitignore` (chia sẻ nội bộ qua Zalo/Drive, không push lên GitHub) gồm:
+- `.ai_guides/00_SHARED_CONTRACT.md` — Quy chuẩn chung:
+  - Đường dẫn Google Drive cố định: `BASE_DIR = "/content/drive/MyDrive/PatchGuard_NHOM6"` (`PatchGuard/`, `data/`, `checkpoints/`, `logs/`).
+  - Schema JSON log thống nhất (`claim`, `exp_type`, `method`, `model`, `dataset`, `patch_size_pct`, `mask_size`, `threshold_T`, `clip_bounds`, `feature_type`, `seed`, `clean_acc`, `provable_acc`, `latency_ms`, `runtime_sec`, `timestamp`, `cmd`, `notes`) và tên file `<method>_cifar10_p<patch>_s<seed>.json`.
+  - Cấu trúc chuẩn đầu mỗi notebook (Cell 1: Mount Drive + in GPU/PyTorch; Cell 2: Config + `set_seed()` + `save_result_json()`).
+  - Nhắc AI giải thích ngắn gọn logic từng cell để thành viên kiểm chứng và kê khai vào `memory/error_and_ai_log.md`.
+- `.ai_guides/TV1_GUIDE.md`, `TV2_GUIDE.md`, `TV3_GUIDE.md` — Phạm vi file, đầu vào/đầu ra và ràng buộc `.gitignore` riêng của từng người.

@@ -1,6 +1,6 @@
 # Claims đã chọn, Kết quả Tái lập & Mở rộng (PatchGuard — CIFAR-10)
 
-> **Trạng thái hiện tại:** Đã trích xuất đầy đủ số liệu CIFAR-10 từ `DeBai/sec21-xiang.pdf` (USENIX Security 2021) và đề xuất 3 claim + 2 hướng mở rộng. Chờ nhóm xác nhận để khóa phạm vi trước khi tạo notebook Colab.
+> **Trạng thái hiện tại:** Đã chốt 3 claim (**C1, C2, C3**) và **Hướng mở rộng 1** (*Kiểm tra giới hạn Threat Model & Chi phí triển khai thực tế trên CIFAR-10*). Đang ở **Phase 1**: đã tạo `notebooks/01_setup_and_check.ipynb`, chờ chạy kiểm tra trên Colab.
 
 ---
 
@@ -62,18 +62,18 @@
 
 ---
 
-## 4. Đề xuất Thực nghiệm Mở rộng (chọn 1 hướng để chốt)
+## 4. Thực nghiệm Mở rộng (ĐÃ CHỐT Hướng 1)
 
 > **Lưu ý từ bài gốc:** Các phân tích chi tiết trong Mục 5.3 (Tables 6–13) và giới hạn patch trong Appendix F (Figure 8) trong bài báo USENIX đều chỉ trình bày số liệu trên **ImageNette**, chưa có bảng đầy đủ trên **CIFAR-10**. Đây là khoảng trống tự nhiên để mở rộng trên CIFAR-10.
 
-### Hướng 1 (Khuyến nghị): Kiểm tra giới hạn Threat Model & Chi phí triển khai thực tế trên CIFAR-10
+### Hướng 1 (ĐÃ CHỐT): Kiểm tra giới hạn Threat Model & Chi phí triển khai thực tế trên CIFAR-10
 - **Giả thuyết:** Trên ảnh độ phân giải thấp `32×32` (CIFAR-10), khi tăng dần kích thước patch vượt khỏi mức 2.4% hoặc dùng mặt nạ bảo vệ quá thận trọng (*over-conservative mask*), PRA của cả `Mask-BN` và `Mask-DS` sẽ sụt giảm nhanh hơn so với ImageNette; đồng thời `Mask-DS` tuy robust hơn nhưng có độ trễ suy luận (ms/ảnh) cao hơn đáng kể so với `Mask-BN`, tạo ra đánh đổi rõ rệt khi triển khai thực tế.
 - **Thiết kế thực nghiệm (có đối chứng):**
   - *Đối chứng:* Cấu hình gốc CIFAR-10 (patch 0.4%, 2.4%, mask khớp đúng kích thước patch).
   - *Mở rộng:* (a) Tăng kích thước patch qua nhiều mức lớn hơn (ví dụ 0.4% → 2.4% → 5% → 10% → ...); (b) Đánh giá *over-conservative mask* (dùng mask lớn hơn patch thực tế); (c) Đo thời gian suy luận trung bình mỗi ảnh (ms/ảnh) giữa `ResNet`, `BagNet-17`, `DS-4-ResNet-18`, `Mask-BN`, `Mask-DS` trên cùng GPU Colab.
 - **Độ đo:** Clean Accuracy (%), PRA (%), Inference Time (ms/ảnh).
 
-### Hướng 2: Phân tích độ nhạy siêu tham số ($T$, $c_h$) và loại đặc trưng (*Feature Types*) trên CIFAR-10
+### Hướng 2 (Dự phòng — không chọn): Phân tích độ nhạy siêu tham số ($T$, $c_h$) và loại đặc trưng (*Feature Types*) trên CIFAR-10
 - **Giả thuyết:** Ngưỡng phát hiện $T \in [0, 1]$, cận cắt trên $c_h$, và loại đặc trưng đầu vào (`logits`, `confidence`, `prediction`) ảnh hưởng khác nhau lên `Mask-BN` và `Mask-DS` trên CIFAR-10 tương tự như quan sát trên ImageNette (Tables 6, 9, 10, 11), nhưng mức độ nhạy của `Mask-BN` có thể cao hơn do độ phân giải thấp.
 - **Thiết kế thực nghiệm (có đối chứng):**
   - *Đối chứng:* Mặc định Table 3 ($c_l=0, c_h=\infty, T=0$; `Mask-BN` dùng `logits`, `Mask-DS` dùng `confidence`).

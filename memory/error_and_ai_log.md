@@ -1,6 +1,6 @@
 # Nhật ký Lỗi, Phân công Công việc & Kê khai AI
 
-> Tài liệu này được cập nhật xuyên suốt quá trình làm bài để xuất trực tiếp thành **Tài liệu riêng kèm theo** khi nộp bài.
+> Tài liệu này được cập nhật xuyên suốt quá trình làm bài để xuất thành **Tài liệu riêng kèm theo** dạng **file Excel (`.xlsx`)**: `report/Nhom6_PatchGuard_NhatKyThucNghiem.xlsx` (gồm các sheet: `NhatKyLoi`, `PhanCongCongViec`, `KeKhaiAI`, và `LogThucNghiem`).
 
 ---
 
@@ -28,4 +28,5 @@
 
 | STT | Công cụ AI sử dụng | Phạm vi / Phần việc sử dụng | Mục đích (gỡ lỗi, tra cứu, tóm tắt, kiểm tra chính tả...) | Cách nhóm kiểm chứng lại kết quả |
 | :---: | :--- | :--- | :--- | :--- |
-| 1 | *(VD: Trợ lý AI trong VS Code)* | Đọc đề bài, thiết lập cấu trúc thư mục `memory/` và quy trình làm việc Colab/venv | Tóm tắt yêu cầu đề bài và lập khung ghi chép dự án | Nhóm tự đối chiếu lại với file `Bài tập nhóm – Chuyên đề Chính sách và quản trị an ninh mạng - 2026.docx` và `PatchGuard Notes.md` |
+| 1 | Trợ lý AI trong VS Code (Antigravity) | Đọc đề bài & bài gốc `sec21-xiang.pdf`, trích xuất số liệu CIFAR-10, dựng cấu trúc `memory/`, `.gitignore`, `.ai_guides/` | Tóm tắt yêu cầu đề bài, chuẩn hóa quy trình 6 Phase và schema log JSON chung | Nhóm tự đối chiếu lại số liệu với Tables 2, 3, 4, 5, 14 trong `sec21-xiang.pdf` và kiểm tra `git status` không lọt file ignore |
+| 2 | Trợ lý AI trong VS Code (Antigravity) | Tạo khung `notebooks/01_setup_and_check.ipynb` | Tạo notebook tự động mount Drive, clone `PatchGuard`, tải CIFAR-10 và kiểm tra tương thích môi trường | Thành viên tự chạy từng cell trên Colab GPU, kiểm tra logic code và đối chiếu output thực tế |
