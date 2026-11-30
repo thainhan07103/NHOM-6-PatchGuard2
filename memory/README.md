@@ -16,8 +16,8 @@ Thư mục này lưu trữ toàn bộ ngữ cảnh, quyết định kỹ thuật
 | Giai đoạn / Hạng mục | Trạng thái | Chi tiết & Việc tiếp theo |
 | :--- | :--- | :--- |
 | **Phase 0: Khung repo, `.gitignore`, `.ai_guides/`** | Hoàn tất tạo file | Chờ người dùng `git add / commit / push` lên `main` và gửi `.ai_guides/` cho 2 bạn còn lại. |
-| **Phase 1: `notebooks/01_setup_and_check.ipynb`** | Đã tạo notebook | Mở trên VS Code + Colab GPU T4 → Run All → tải checkpoint CIFAR-10 vào Drive → dán output Cell 3–6. |
-| **Phase 2: `notebooks/02_reproduce_cifar10.ipynb`** | Chưa làm | Chờ output Cell 3–6 từ Phase 1 để khớp chính xác flag của `inspire-group/PatchGuard`. |
+| **Phase 1: `notebooks/01_setup_and_check.ipynb`** | Hoàn tất | Đã tải đủ 5 checkpoint CIFAR-10 (`bagnet9/17/33_192_cifar.pth`, `ds_cifar.pth`, `resnet50_192_cifar.pth`), load `[OK]`, `mask_bn.py`/`mask_ds.py` CLI OK. |
+| **Phase 2: `notebooks/02_reproduce_cifar10.ipynb`** | Đã tạo notebook | Chạy Smoke Test (Cell 3) rồi chạy full CIFAR-10 (Cells 4–8) trên Colab GPU. |
 | **Phase 3: `notebooks/03_extension_cifar10.ipynb`** | Chưa làm | Đã chốt **Hướng 1** (stress-test patch > 2,4%, over-conservative mask, inference latency ms/ảnh). |
 | **Phase 4: `notebooks/04_analyze_and_plot.ipynb`** | Chưa làm | Tổng hợp log JSON → `mean ± std`, kiểm chứng sai lệch, vẽ hình 300 DPI vào `report/figures/`. |
 | **Phase 5: Demo, `README.md`, Bài báo, Slides, Excel Nhật ký** | Chưa làm | Xuất Nhật ký thực nghiệm thành file Excel `report/Nhom6_PatchGuard_NhatKyThucNghiem.xlsx`. |
