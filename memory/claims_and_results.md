@@ -1,6 +1,6 @@
 # Claims đã chọn, Kết quả Tái lập & Mở rộng (PatchGuard — CIFAR-10)
 
-> **Trạng thái hiện tại:** Đã chốt 3 claim (**C1, C2, C3**) và **Hướng mở rộng 1** (*Kiểm tra giới hạn Threat Model & Chi phí triển khai thực tế trên CIFAR-10*). Đang ở **Phase 1**: đã tạo `notebooks/01_setup_and_check.ipynb`, chờ chạy kiểm tra trên Colab.
+> **Trạng thái hiện tại:** Đã hoàn tất **Phase 2 (14/14 lượt chạy trên Colab Tesla T4, PyTorch 2.14.1+cu130, Python 3.13.16)** cho Claims **C1, C2** và bổ sung Receptive Field (`BagNet-9/17/33`). Sẵn sàng cho **Phase 3 (`03_extension_cifar10.ipynb`)** và **Phase 4 (`04_analyze_and_plot.ipynb`)**.
 
 ---
 
@@ -33,32 +33,45 @@
 
 ---
 
-## 3. Bảng đối chiếu Kết quả Tái lập (Original vs. Reproduced)
+## 3. Bảng đối chiếu Kết quả Tái lập (Original vs. Reproduced — Stdout thô 10.000 ảnh CIFAR-10)
 
-> **Quy tắc:** Cố định seed và chạy tối thiểu **3 lần** nếu thực nghiệm có yếu tố ngẫu nhiên; ghi `trung bình ± độ lệch chuẩn` và đường dẫn tới log thô.
+> **Quy tắc:** Toàn bộ số liệu dưới đây trích trực tiếp từ stdout thô trong `notebooks/02_reproduce_cifar10.ipynb` (Tesla T4, Python 3.13.16, PyTorch 2.14.1+cu130). *Lưu ý:* Hàm `parse_metrics` ở Cell 2 đã ghi nhầm `clean_acc` của `Mask-BN`/`CBN` thành `85.38` (không phòng thủ) và của `DS` thành `None` / `Certified Wrong class` trong `.json` — sẽ re-parse chuẩn từ file `.txt` thô tại `04_analyze_and_plot.ipynb` (**không chạy lại GPU**).
 
-| Claim | Mô hình / Phương pháp | Patch size | Độ đo | Bài gốc (%) | Tái lập (Mean ± Std) | Seeds đã chạy | File Log thô | Kết luận |
-| :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :--- |
-| **C1, C2** | `Mask-BN` (BagNet-17) | 0.4% | Clean Acc | 84.5 | — | — | — | Chưa chạy |
-| **C1, C2** | `Mask-BN` (BagNet-17) | 0.4% | PRA | 63.8 | — | — | — | Chưa chạy |
-| **C1, C2** | `Mask-BN` (BagNet-17) | 2.4% | Clean Acc | 83.9 | — | — | — | Chưa chạy |
-| **C1, C2** | `Mask-BN` (BagNet-17) | 2.4% | PRA | 47.3 | — | — | — | Chưa chạy |
-| **C1, C2** | `Mask-DS` (DS-4-ResNet-18) | 0.4% | Clean Acc | 84.7 | — | — | — | Chưa chạy |
-| **C1, C2** | `Mask-DS` (DS-4-ResNet-18) | 0.4% | PRA | 69.2 | — | — | — | Chưa chạy |
-| **C1, C2** | `Mask-DS` (DS-4-ResNet-18) | 2.4% | Clean Acc | 84.6 | — | — | — | Chưa chạy |
-| **C1, C2** | `Mask-DS` (DS-4-ResNet-18) | 2.4% | PRA | 57.7 | — | — | — | Chưa chạy |
-| **C2** | `CBN` | 0.4% | Clean / PRA | 84.2 / 44.2 | — | — | — | Chưa chạy |
-| **C2** | `CBN` | 2.4% | Clean / PRA | 84.2 / 9.3 | — | — | — | Chưa chạy |
-| **C2** | `DS` | 0.4% | Clean / PRA | 83.9 / 68.9 | — | — | — | Chưa chạy |
-| **C2** | `DS` | 2.4% | Clean / PRA | 83.9 / 56.2 | — | — | — | Chưa chạy |
-| **C2** | `IBP` *(tham khảo)* | 0.4% | Clean / PRA | 65.8 / 51.9 | — | — | — | Chưa chạy |
-| **C2** | `IBP` *(tham khảo)* | 2.4% | Clean / PRA | 47.8 / 30.8 | — | — | — | Chưa chạy |
-| **C2** | `ResNet` / `BagNet` (undefended) | — | Clean Acc | 97.0 / 85.4 | — | — | — | Chưa chạy |
-| **C3** | `Mask-BN-17` (Conventional train) | 2.4% | Clean / PRA | 82.6 / 31.7 | — | — | — | Chưa chạy |
-| **C3** | `Mask-BN-17` (Provable adv. train) | 2.4% | Clean / PRA | 83.9 / 47.3 | — | — | — | Chưa chạy |
+| Claim | Mô hình / Phương pháp | Patch size | Độ đo | Bài gốc (%) | Tái lập (Mean ± Std) | Seeds | Thời gian (s) | File Log thô | Kết luận |
+| :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :--- | :--- |
+| **C1, C2** | `Mask-BN` (BagNet-17, `w=4`) | 0.4% (`12`) | Clean Acc | 84.5 | **84.50** | 42 | 547.4 | `mask_bn_cifar10_p0.4_s42.txt` | **Tái lập được** (+0.00%) |
+| **C1, C2** | `Mask-BN` (BagNet-17, `w=4`) | 0.4% (`12`) | PRA | 63.8 | **63.81** | 42 | 547.4 | `mask_bn_cifar10_p0.4_s42.txt` | **Tái lập được** (+0.01%) |
+| **C1, C2** | `Mask-BN` (BagNet-17, `w=6`) | 2.4% (`30`) | Clean Acc | 83.9 | **83.86 ± 0.00** | 42, 123, 456 | 597.5 ± 3.3 | `mask_bn_cifar10_p2.4_s*.txt` | **Tái lập được** (-0.04%) |
+| **C1, C2** | `Mask-BN` (BagNet-17, `w=6`) | 2.4% (`30`) | PRA | 47.3 | **47.32 ± 0.00** | 42, 123, 456 | 597.5 ± 3.3 | `mask_bn_cifar10_p2.4_s*.txt` | **Tái lập được** (+0.02%) |
+| **C1, C2** | `Mask-DS` (DS-4-ResNet-18) | 0.4% (`2`) | Clean Acc | 84.7 | **84.71** | 42 | 148.7 | `mask_ds_cifar10_p0.4_s42.txt` | **Tái lập được** (+0.01%) |
+| **C1, C2** | `Mask-DS` (DS-4-ResNet-18) | 0.4% (`2`) | PRA | 69.2 | **69.15** | 42 | 148.7 | `mask_ds_cifar10_p0.4_s42.txt` | **Tái lập được** (-0.05%) |
+| **C1, C2** | `Mask-DS` (DS-4-ResNet-18) | 2.4% (`5`) | Clean Acc | 84.6 | **84.59** | 42 | 151.0 | `mask_ds_cifar10_p2.4_s42.txt` | **Tái lập được** (-0.01%) |
+| **C1, C2** | `Mask-DS` (DS-4-ResNet-18) | 2.4% (`5`) | PRA | 57.7 | **57.71** | 42 | 151.0 | `mask_ds_cifar10_p2.4_s42.txt` | **Tái lập được** (+0.01%) |
+| **C2** | `CBN` (BagNet-17, `w=4`) | 0.4% (`12`) | Clean / PRA | 84.2 / 44.2 | **82.87 / 53.79** | 42 | 125.5 | `cbn_cifar10_p0.4_s42.txt` | **Tái lập một phần** (PRA +9.59%) |
+| **C2** | `CBN` (BagNet-17, `w=6`) | 2.4% (`30`) | Clean / PRA | 84.2 / 9.3 | **82.86 / 19.82** | 42 | 120.0 | `cbn_cifar10_p2.4_s42.txt` | **Tái lập một phần** (PRA +10.52%) |
+| **C2** | `DS` (DS-4-ResNet-18) | 0.4% (`2`) | Clean / PRA | 83.9 / 68.9 | **83.86 / 68.86** | 42 | 129.6 | `ds_cifar10_p0.4_s42.txt` | **Tái lập được** (-0.04%) |
+| **C2** | `DS` (DS-4-ResNet-18) | 2.4% (`5`) | Clean / PRA | 83.9 / 56.2 | **83.86 / 56.25** | 42 | 129.6 | `ds_cifar10_p2.4_s42.txt` | **Tái lập được** (+0.05%) |
+| **C2** | `IBP` *(ngoài repo)* | 0.4% / 2.4% | Clean / PRA | 65.8/51.9 · 47.8/30.8 | — | — | — | Không kèm trong repo PatchGuard | Ngoài phạm vi mã gốc |
+| **C2** | `ResNet-50` (undefended) | — | Clean Acc | 97.0 | **97.01** | 42 | 50.4 | `undefended_resnet50_cifar10_pnone_s42.txt` | **Tái lập được** (+0.01%) |
+| **C2** | `BagNet-17` (undefended) | — | Clean Acc | 85.4 | **85.38** | 42 | 118.2 | `undefended_bagnet17_cifar10_pnone_s42.txt` | **Tái lập được** (-0.02%) |
+| **C3** | `Mask-BN-17` (Conventional vs Provable) | 2.4% | Clean / PRA | 82.6/31.7 vs 83.9/47.3 | — vs **83.86 / 47.32** | 42 | — | `mask_bn_cifar10_p2.4_s42.txt` | **Tái lập phần Provable** (Drive thiếu bản Conventional) |
 
-### Phân tích nguyên nhân sai khác (nếu có)
-- *(Điền sau khi chạy tái lập: so sánh phiên bản PyTorch/CUDA trên Colab với PyTorch 1.7 gốc, kiểm tra checkpoint có sẵn hay tự train, kích thước input/resize/seed.)*
+### Kết quả bổ sung: Ảnh hưởng Receptive Field trên CIFAR-10 (`Mask-BN`, patch `2.4%` = `30`, seed `42`)
+
+| Mô hình | Window `w` | Undefended Clean (%) | Defended Clean (%) | PRA (%) | Thời gian (s) | File Log thô |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| `BagNet-9` | `5` | 76.36 | **75.56** | **51.66** | 615.6 | `mask_bn_bagnet9_cifar10_p2.4_s42.txt` |
+| `BagNet-17` | `6` | 85.38 | **83.86** | **47.32** | 597.1 | `mask_bn_cifar10_p2.4_s42.txt` |
+| `BagNet-33` | `8` | 91.28 | **88.99** | **42.75** | 468.3 | `mask_bn_bagnet33_cifar10_p2.4_s42.txt` |
+
+### Phân tích nguyên nhân sai khác & Phát hiện quan trọng
+1. **Sai lệch ở `CBN` (+9,59% đến +10,52% PRA; Clean Acc giảm nhẹ ~1,3%):**
+   - Trong Mục 6.1 (tr. 2248) của bài gốc, tác giả nêu rõ **`CBN` đánh giá trên mô hình BagNet huấn luyện thông thường (*conventional training*)**, trong khi `Mask-BN` dùng mô hình **provable adversarial training**.
+   - Kho Google Drive chính thức chỉ phát hành 1 checkpoint `bagnet17_192_cifar.pth` (bản đã qua *provable adversarial training*, thể hiện qua Clean Acc undefended = 85,38% và Mask-BN PRA = 47,32% khớp Table 14). Khi chạy `CBN` trên chính checkpoint đã adv. training này, PRA tăng từ 44,2% → 53,79% (patch 0,4%) và từ 9,3% → 19,82% (patch 2,4%), nhưng vẫn kém `Mask-BN` rất xa (63,81% và 47,32%) — qua đó chứng minh trực tiếp nhận định ở Mục 6.1 rằng cơ chế *detect-and-mask* của PatchGuard tự thân vượt trội *tanh-clipping* của CBN ngay cả khi dùng chung trọng số!
+2. **Đánh đổi Receptive Field trên CIFAR-10 (`BagNet-9/17/33`):**
+   - Khi thu hẹp receptive field (`33×33` → `17×17` → `9×9`), Clean Acc giảm mạnh (`91,28%` → `85,38%` → `76,36%`) nhưng PRA tăng đều (`42,75%` → `47,32%` → `51,66%`).
+3. **Phát hiện hiệu năng trái ngược trên CIFAR-10 (`Mask-DS` nhanh hơn `Mask-BN` ~4 lần):**
+   - Trong Table 13 (trên ImageNette `224×224`), `Mask-BN` nhanh hơn `Mask-DS` tới 24× (`16.6ms` vs `404.4ms`). Tuy nhiên trên **CIFAR-10**, `Mask-DS` chỉ mất **~149–151s** toàn tập test trong khi `Mask-BN` mất **~547–601s** (chậm hơn ~4×) do BagNet phải upscale ảnh `32×32` lên `192×192` và vòng lặp kiểm chứng Algorithm 2 trên CPU trở thành nút thắt cổ chai (CPU 100% trong khi GPU T4 nhàn rỗi). Đây là luận điểm thực nghiệm đắt giá để đào sâu ở **Phase 3 (E3: Latency benchmark)**.
 
 ---
 
