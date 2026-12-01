@@ -1,0 +1,23 @@
+{
+  "claim": "C2",
+  "exp_type": "reproduce",
+  "method": "undefended_resnet50",
+  "model": "resnet50",
+  "dataset": "cifar10",
+  "patch_size_pct": null,
+  "mask_size": null,
+  "threshold_T": 0.0,
+  "clip_bounds": [
+    0.0,
+    null
+  ],
+  "feature_type": "logits",
+  "seed": 42,
+  "clean_acc": 97.01,
+  "provable_acc": null,
+  "latency_ms": null,
+  "runtime_sec": 50.42,
+  "timestamp": "2026-11-30T17:35:24.645245",
+  "cmd": "python misc/test_acc.py --dataset cifar --model resnet50",
+  "notes": "Table 5 undefended ResNet-50 on CIFAR-10"
+}

@@ -1,0 +1,23 @@
+{
+  "claim": "C1,C2",
+  "exp_type": "reproduce",
+  "method": "mask_ds",
+  "model": "ds_resnet18",
+  "dataset": "cifar10",
+  "patch_size_pct": 2.4,
+  "mask_size": null,
+  "threshold_T": 0.0,
+  "clip_bounds": [
+    0.0,
+    null
+  ],
+  "feature_type": "confidence",
+  "seed": 42,
+  "clean_acc": 84.59,
+  "provable_acc": 57.71,
+  "latency_ms": null,
+  "runtime_sec": 150.96,
+  "timestamp": "2026-11-30T17:30:14.698569",
+  "cmd": "python mask_ds.py --dataset cifar --patch_size 5 --skip 1 --m",
+  "notes": ""
+}

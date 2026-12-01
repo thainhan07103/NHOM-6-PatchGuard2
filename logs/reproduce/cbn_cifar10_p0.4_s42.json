@@ -1,0 +1,23 @@
+{
+  "claim": "C2",
+  "exp_type": "reproduce",
+  "method": "cbn",
+  "model": "bagnet17",
+  "dataset": "cifar10",
+  "patch_size_pct": 0.4,
+  "mask_size": null,
+  "threshold_T": 0.0,
+  "clip_bounds": [
+    0.0,
+    null
+  ],
+  "feature_type": "logits",
+  "seed": 42,
+  "clean_acc": 85.38,
+  "provable_acc": 53.79,
+  "latency_ms": null,
+  "runtime_sec": 125.54,
+  "timestamp": "2026-11-30T17:03:19.236097",
+  "cmd": "python mask_bn.py --dataset cifar --model bagnet17 --patch_size 12 --skip 1 --cbn",
+  "notes": ""
+}

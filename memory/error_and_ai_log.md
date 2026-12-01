@@ -19,9 +19,9 @@
 
 | Thành viên | Vai trò chính | Nhiệm vụ cụ thể đã thực hiện | Sản phẩm / File / Commit liên quan | Tỷ lệ đóng góp (%) |
 | :--- | :--- | :--- | :--- | :---: |
-| **TV1** *(Điền tên)* | Research & Method | Đọc hiểu bài gốc, phân tích Algorithm 1, threat model, viết phần Phương pháp | — | — |
-| **TV2** *(Điền tên)* | Implementation & Reproduction | Dựng môi trường Colab/repo, chạy tái lập CIFAR-10, lưu log & script 1 lệnh | — | — |
-| **TV3** *(Điền tên)* | Evaluation & Extension | Chốt claim, đối chiếu Original vs Reproduced, thiết kế & chạy mở rộng, viết Kết quả | — | — |
+| **TV1 — T.Nhân** | Setup & Tái lập gốc | Dựng môi trường Colab/repo, chạy trọn 14 lượt tái lập CIFAR-10, lưu log thô, Nhật ký lỗi, phần Môi trường & `README.md` 1 lệnh | `.gitignore`, `01_setup_and_check.ipynb`, `02_reproduce_cifar10.ipynb`, `logs/reproduce/*`, `logs/requirements_colab.txt`, `README.md` | — |
+| **TV2 — M.Trí** | Phương pháp & Demo | Đọc hiểu bài gốc, phân tích Algorithm 1 & 2, threat model, dựng `05_demo_patchguard.ipynb` (+ video), viết Giới thiệu/Phương pháp, khung Slides & Excel Nhật ký | `docs/*`, `05_demo_patchguard.ipynb`, `report/Nhom6_PatchGuard_NhatKyThucNghiem.xlsx`, khung Slides | — |
+| **TV3 — K.Minh** | Mở rộng & Đánh giá | Chạy Hướng mở rộng 1 (`03_extension_cifar10.ipynb`), tổng hợp log & vẽ hình (`04_analyze_and_plot.ipynb`), viết Kết quả, So sánh sai khác & Kết luận | `03_extension_cifar10.ipynb`, `04_analyze_and_plot.ipynb`, `logs/extension/*`, `report/figures/*`, `memory/claims_and_results.md` | — |
 
 ---
 
@@ -33,3 +33,5 @@
 | 2 | Trợ lý AI trong VS Code (Antigravity) | Tạo khung `notebooks/01_setup_and_check.ipynb` | Tạo notebook tự động mount Drive, clone `PatchGuard`, tải CIFAR-10 và kiểm tra tương thích môi trường | Thành viên tự chạy từng cell trên Colab GPU, kiểm tra logic code và đối chiếu output thực tế |
 | 3 | Trợ lý AI trong VS Code (Antigravity) | Tạo khung `notebooks/02_reproduce_cifar10.ipynb` | Tạo notebook chạy tái lập các thực nghiệm CIFAR-10 (`Mask-BN`, `CBN`, `Mask-DS`, `DS`, `ResNet/BagNet`) và xuất log JSON theo schema | Thành viên chạy smoke test và đối chiếu log thô thu được với số liệu gốc trong paper |
 | 4 | Trợ lý AI trong VS Code (Antigravity) | Tạo khung `notebooks/03_extension_cifar10.ipynb` | Tạo notebook chạy Hướng mở rộng 1 (E1 stress-test patch, E2 over-conservative mask, E3 benchmark latency GPU vs CPU trên 5 mô hình) với parser đã sửa lỗi | Thành viên kiểm tra logic từng cell, đối chứng baseline (E2 khớp 84,50%/63,81% và 83,86%/47,32%) và lưu log thô |
+| 5 | Trợ lý AI trong VS Code (Antigravity) | Soạn `README.md` chuẩn tái lập 1 lệnh | Tổng hợp cấu trúc kho mã, thông số môi trường thực tế, nguồn tải CIFAR-10/checkpoint và lệnh tái lập từng bảng | TV1 (T.Nhân) tự đối chiếu lại toàn bộ số liệu và lệnh CLI với output trong `01_setup_and_check.ipynb` và `02_reproduce_cifar10.ipynb` |
+| 5 | Trợ lý AI trong VS Code (Antigravity) | Soạn `README.md` chuẩn tái lập 1 lệnh | Tổng hợp cấu trúc kho mã, thông số môi trường, nguồn tải CIFAR-10/checkpoint và lệnh CLI 1 dòng cho từng bảng | Thành viên đối chiếu toàn bộ lệnh CLI, tên file checkpoint và số liệu với output thực tế trong `01_setup` & `02_reproduce` |

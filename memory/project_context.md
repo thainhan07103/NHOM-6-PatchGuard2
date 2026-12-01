@@ -39,11 +39,11 @@
    - Gồm: `README` hướng dẫn chạy lại từng bảng kết quả bằng 1 lệnh, file môi trường (`environment.yml` / `requirements.txt` / `Dockerfile`), script, log và kết quả thô.
    - **Không đẩy dữ liệu lớn** (dataset/checkpoint nặng) lên kho; ghi rõ nguồn tải.
 
-## 4. Phân công dự kiến (theo `DeBai/PatchGuard Notes.md`)
-- **TV1 — Research & Method (Phương pháp & Lý thuyết):** Phân tích bài báo, adversarial patch, receptive field, robust masking, Algorithm 1, giả định & giới hạn, sơ đồ phương pháp, nội dung phần Phương pháp.
-- **TV2 — Implementation & Reproduction (Mã nguồn & Tái lập):** Phân tích GitHub gốc, đối chiếu paper–code, dựng môi trường, chạy tái lập CIFAR-10, quản lý source/log/cấu hình.
-- **TV3 — Evaluation & Extension (Đánh giá & Mở rộng):** Chốt claim & metric (Clean Accuracy, PRA), đối chiếu Original vs Reproduced, phân tích nguyên nhân sai lệch, thiết kế & đánh giá thí nghiệm mở rộng, viết phần Kết quả & Thảo luận.
-- **Công việc chung cả nhóm:** Đọc toàn bộ bài báo, thống nhất 2–4 claim, kiểm chứng log/số liệu, thống nhất giả thuyết mở rộng, đọc phản biện báo cáo, nắm toàn bài để trình bày & vấn đáp.
+## 4. Phân công chính thức (hoán vị TV1 ↔ TV2 khớp lịch sử commit Git)
+- **TV1 — T.Nhân (Setup & Tái lập gốc 14 lượt):** Phân tích GitHub gốc, dựng môi trường Colab, chạy tái lập CIFAR-10 (`01_setup_and_check.ipynb`, `02_reproduce_cifar10.ipynb`), quản lý `logs/reproduce/*`, viết phần Môi trường & Thiết lập thực nghiệm, Nhật ký lỗi, `README.md` 1 lệnh.
+- **TV2 — M.Trí (Phương pháp, Tài liệu & Demo):** Phân tích bài gốc, adversarial patch, receptive field, robust masking, Algorithm 1 & 2, threat model, dựng `05_demo_patchguard.ipynb` (+ video demo 1–2 phút), viết phần Giới thiệu & Phương pháp, khung Slides và xuất file Excel Nhật ký thực nghiệm (`report/Nhom6_PatchGuard_NhatKyThucNghiem.xlsx`).
+- **TV3 — K.Minh (Mở rộng Hướng 1 & Đánh giá):** Chạy `03_extension_cifar10.ipynb` (E1 stress-test patch, E2 over-conservative mask, E3 latency 5 model), dựng `04_analyze_and_plot.ipynb` ghép log của T.Nhân + K.Minh xuất bảng `mean ± std` & biểu đồ 300 DPI, cập nhật `memory/claims_and_results.md`, viết phần Kết quả, So sánh sai khác, Mở rộng & Kết luận.
+- **Công việc chung cả nhóm:** Đọc toàn bộ bài báo, thống nhất 3 claim, kiểm chứng log/số liệu, đọc phản biện báo cáo, nắm toàn bài để trình bày & vấn đáp.
 
 ## 5. Quy ước làm việc & Môi trường thực thi
 - **Chạy 100% trên Colab qua `.ipynb` (VS Code + Colab extension):** Toàn bộ code thực thi của dự án (dựng môi trường, tải dữ liệu/checkpoint, tái lập thực nghiệm, thực nghiệm mở rộng, tổng hợp log, tính `mean ± std`, vẽ biểu đồ, và demo) đều viết và chạy hoàn toàn trong các file `.ipynb` ở `notebooks/` trên runtime Google Colab.

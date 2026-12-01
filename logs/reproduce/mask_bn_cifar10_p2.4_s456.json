@@ -1,0 +1,23 @@
+{
+  "claim": "C1,C2",
+  "exp_type": "reproduce",
+  "method": "mask_bn",
+  "model": "bagnet17",
+  "dataset": "cifar10",
+  "patch_size_pct": 2.4,
+  "mask_size": null,
+  "threshold_T": 0.0,
+  "clip_bounds": [
+    0.0,
+    null
+  ],
+  "feature_type": "logits",
+  "seed": 456,
+  "clean_acc": 85.38,
+  "provable_acc": 47.32,
+  "latency_ms": null,
+  "runtime_sec": 594.36,
+  "timestamp": "2026-11-30T17:25:14.674955",
+  "cmd": "python mask_bn.py --dataset cifar --model bagnet17 --patch_size 30 --skip 1 --m",
+  "notes": "Multi-seed determinism check"
+}
