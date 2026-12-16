@@ -1,0 +1,23 @@
+{
+  "claim": "E3",
+  "exp_type": "extension",
+  "method": "latency_ds",
+  "model": "ds_resnet18",
+  "dataset": "cifar10",
+  "patch_size_pct": 2.4,
+  "mask_size": 8,
+  "threshold_T": 0.0,
+  "clip_bounds": [
+    0.0,
+    null
+  ],
+  "feature_type": "prediction",
+  "seed": 456,
+  "clean_acc": 82.5,
+  "provable_acc": null,
+  "latency_ms": 103.752,
+  "runtime_sec": 22.93,
+  "timestamp": "2026-12-06T19:03:01+07:00",
+  "cmd": "benchmark_latency(model=ds, warmup=20, n=200, bs=1)",
+  "notes": "gpu_forward_ms=103.5968; cpu_masking_ms=0.1552; total_latency_ms=103.7520; per_img_std_ms=18.6476; warmup=20; n_images=200; batch_size=1; gpu=Tesla T4"
+}

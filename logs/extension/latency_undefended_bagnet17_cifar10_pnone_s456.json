@@ -1,0 +1,23 @@
+{
+  "claim": "E3",
+  "exp_type": "extension",
+  "method": "latency_undefended_bagnet17",
+  "model": "bagnet17",
+  "dataset": "cifar10",
+  "patch_size_pct": null,
+  "mask_size": null,
+  "threshold_T": 0.0,
+  "clip_bounds": [
+    0.0,
+    null
+  ],
+  "feature_type": "logits",
+  "seed": 456,
+  "clean_acc": 84.0,
+  "provable_acc": null,
+  "latency_ms": 9.7645,
+  "runtime_sec": 2.15,
+  "timestamp": "2026-12-06T19:01:54+07:00",
+  "cmd": "benchmark_latency(model=undefended_bagnet17, warmup=20, n=200, bs=1)",
+  "notes": "gpu_forward_ms=9.7645; cpu_masking_ms=0.0000; total_latency_ms=9.7645; per_img_std_ms=0.6289; warmup=20; n_images=200; batch_size=1; gpu=Tesla T4"
+}
