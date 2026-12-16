@@ -1,0 +1,8 @@
+Experiment E2: Over-conservative Masking on Mask-BN-17 (CIFAR-10)
+Actual adversarial patch: 30x30 on 192x192 (2.4%), feature window=6x6
+Defender mask window: 10x10 on 23x23 feature map
+Feature extraction GPU time: 95.26s
+Clean accuracy without defense: 0.8538
+Clean accuracy with defense: 0.8181
+Provable robust accuracy: 0.3446
+Breakdown -> wrong(0): 14.83%, vulnerable(1): 50.71%, certified(2): 34.46%
