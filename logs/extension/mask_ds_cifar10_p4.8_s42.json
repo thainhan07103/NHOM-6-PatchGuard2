@@ -1,0 +1,23 @@
+{
+  "claim": "E1",
+  "exp_type": "extension",
+  "method": "mask_ds",
+  "model": "ds_resnet18",
+  "dataset": "cifar10",
+  "patch_size_pct": 4.8,
+  "mask_size": 10,
+  "threshold_T": 0.0,
+  "clip_bounds": [
+    0.0,
+    null
+  ],
+  "feature_type": "confidence",
+  "seed": 42,
+  "clean_acc": 84.65,
+  "provable_acc": 47.58,
+  "latency_ms": null,
+  "runtime_sec": 148.02,
+  "timestamp": "2026-12-06T18:22:32+07:00",
+  "cmd": "python mask_ds.py --dataset cifar --patch_size 7 --skip 1 --m",
+  "notes": "E1 patch stress-test (7x7 on 32x32); band_size=4; window_bands=10"
+}

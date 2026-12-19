@@ -1,0 +1,23 @@
+{
+  "claim": "E2",
+  "exp_type": "extension",
+  "method": "mask_bn_overmask",
+  "model": "bagnet17",
+  "dataset": "cifar10",
+  "patch_size_pct": 2.4,
+  "mask_size": 10,
+  "threshold_T": 0.0,
+  "clip_bounds": [
+    0.0,
+    null
+  ],
+  "feature_type": "logits",
+  "seed": 42,
+  "clean_acc": 81.81,
+  "provable_acc": 34.46,
+  "latency_ms": null,
+  "runtime_sec": 503.41,
+  "timestamp": "2026-12-06T18:52:33+07:00",
+  "cmd": "provable_masking_large_mask_fixed(bagnet17, patch_window=[6,6], mask_shape=[10,10])",
+  "notes": "E2 over-conservative mask; actual_window=6; mask_size=10; clean_undefended=85.38"
+}

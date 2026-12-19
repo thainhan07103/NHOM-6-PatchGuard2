@@ -1,0 +1,9 @@
+Experiment E3: Inference Latency Benchmark (Tesla T4)
+Model key       : undefended_resnet50 (resnet50)
+Seed            : 456
+Warm-up images  : 20
+Measured images : 200 (batch_size=1)
+GPU forward     : 9.6134 ms/img
+CPU masking     : 0.0000 ms/img
+Total latency   : 9.6134 ms/img (per-image std: 1.5328 ms)
+Subset CleanAcc : 95.50%
