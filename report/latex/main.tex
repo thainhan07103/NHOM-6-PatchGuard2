@@ -1,16 +1,5 @@
-% ==============================================================================
-% BÀI BÁO TÁI LẬP VÀ MỞ RỘNG THỰC NGHIỆM PATCHGUARD TRÊN CIFAR-10
-% Nhóm 6 — Môn Chuyên đề Chính sách và Quản trị An ninh mạng (CTC003)
-% Hướng dẫn chạy trên Overleaf:
-%   1. Upload cả 2 file `main.tex` và `references.bib` vào cùng một dự án Overleaf.
-%   2. Chạy ngay bằng trình biên dịch mặc định `pdfLaTeX` (hoặc chuyển sang `XeLaTeX`
-%      nếu muốn dùng font dạng Times — TeX Gyre Termes).
-%   3. Khi TV3 có hình PNG 300 DPI từ `report/figures/` và hình demo `demo_summary_3samples.png`,
-%      upload vào thư mục `figures/` trên Overleaf và bỏ dấu `%` ở các khối hình mục 3.3.
-% ==============================================================================
 \documentclass[11pt,a4paper]{article}
 
-% --- Cấu hình tiếng Việt tương thích cả pdfLaTeX (mặc định Overleaf) và XeLaTeX ---
 \usepackage{iftex}
 \ifPDFTeX
   \usepackage[utf8]{inputenc}
@@ -22,12 +11,10 @@
   \usepackage[vietnamese]{babel}
 \fi
 
-% --- Căn lề chuẩn bài báo khoa học A4 ---
 \usepackage[top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.0cm]{geometry}
 \usepackage{setspace}
 \onehalfspacing
 
-% --- Gói toán học, bảng, hình, thuật toán và trích dẫn ---
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{graphicx}
 \usepackage{booktabs}
@@ -36,7 +23,6 @@
 \usepackage{threeparttable}
 \usepackage{xcolor}
 \usepackage{caption}
-\usepackage{subcaption}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \usepackage{tikz}
@@ -44,14 +30,11 @@
 \usepackage[round,authoryear]{natbib}
 \usepackage[colorlinks=true, linkcolor=blue!60!black, citecolor=blue!60!black, urlcolor=teal!70!black]{hyperref}
 
-% --- Tùy chỉnh nhãn tiếng Việt cho Thuật toán & Định lý ---
 \makeatletter
 \renewcommand{\ALG@name}{Thuật toán}
 \makeatother
 \renewcommand{\algorithmicrequire}{\textbf{Đầu vào:}}
 \renewcommand{\algorithmicensure}{\textbf{Đầu ra:}}
-\newtheorem{theorem}{Định lý}
-\newtheorem{lemma}{Bổ đề}
 
 \definecolor{pgnavy}{HTML}{1B365D}
 \definecolor{pgteal}{HTML}{0D7377}
@@ -59,134 +42,140 @@
 \definecolor{pggreen}{HTML}{1E7E34}
 \definecolor{pglight}{HTML}{F4F7FA}
 
-% ==============================================================================
+\newcommand{\includeprojfig}[2]{%
+  \IfFileExists{figures/#1}{%
+    \includegraphics[width=#2]{figures/#1}%
+  }{%
+    \IfFileExists{../figures/#1}{%
+      \includegraphics[width=#2]{../figures/#1}%
+    }{%
+      \fbox{\parbox{0.85\linewidth}{\centering\vspace{1.2cm}\small\texttt{[Upload ảnh figures/#1 lên Overleaf để hiển thị hình tại đây]}\vspace{1.2cm}}}%
+    }%
+  }%
+}
+
 \begin{document}
 
-% --- PHẦN TIÊU ĐỀ SONG NGỮ ---
 \begin{center}
-  {\Large\bfseries TÁI LẬP VÀ ĐÁNH GIÁ MỞ RỘNG CƠ CHẾ PHÒNG THỦ CHỨNG MINH ĐƯỢC PATCHGUARD TRƯỚC TẤN CÔNG MIẾNG DÁN ĐỐI KHÁNG TRÊN TẬP DỮ LIỆU CIFAR-10}\\[0.5em]
-  {\large\bfseries\itshape Reproducing and Extending the Provably Robust PatchGuard Defense against Adversarial Patch Attacks on CIFAR-10}\\[1.0em]
-  {\normalsize\bfseries Nhóm 6: T. Nhân\textsuperscript{1}, M. Trí\textsuperscript{1,*}, K. Minh\textsuperscript{1}}\\[0.3em]
-  {\small\itshape \textsuperscript{1}Khoa Công nghệ Thông tin, Trường Đại học Cần Thơ (Học viên Cao học — Môn CTC003)\\
-  *Tác giả liên hệ / Kho mã nguồn: \url{https://github.com/thainhan07103/NHOM-6-PatchGuard2}}
+  {\Large\bfseries TÁI LẬP VÀ ĐÁNH GIÁ MỞ RỘNG CƠ CHẾ PHÒNG THỦ CHỨNG MINH ĐƯỢC PATCHGUARD TRƯỚC TẤN CÔNG MIẾNG DÁN ĐỐI KHÁNG TRÊN TẬP DỮ LIỆU CIFAR-10}\\[0.45em]
+  {\large\bfseries\itshape Reproducing and Extending the Provably Robust PatchGuard Defense against Adversarial Patch Attacks on CIFAR-10}\\[0.9em]
+  {\normalsize\bfseries Đặng Nguyễn Thái Nhân\textsuperscript{1} (M5125008), Nguyễn Thị Minh Trí\textsuperscript{1,*} (M5125026), Hồ Khải Minh\textsuperscript{1} (M5125017)}\\[0.3em]
+  {\small\itshape \textsuperscript{1}Học viên Cao học ngành Công nghệ Thông tin, Trường Đại học Cần Thơ (Nhóm 6 — Học phần CTC003)\\
+  *Kho mã nguồn tái lập: \url{https://github.com/thainhan07103/NHOM-6-PatchGuard2}}
 \end{center}
 
-\vspace{0.5em}
+\vspace{0.4em}
 \hrule
-\vspace{0.6em}
+\vspace{0.55em}
 
-% --- TÓM TẮT TIẾNG VIỆT (<= 200 từ, in nghiêng, không trích dẫn) ---
 \noindent\textbf{TÓM TẮT}
 
-\noindent\textit{Các mô hình mạng nơ-ron tích chập sâu dù đạt hiệu năng phân loại ảnh vượt trội nhưng dễ bị đánh lừa bởi miếng dán đối kháng cục bộ ngay cả khi diện tích miếng dán rất nhỏ. Nghiên cứu này tái lập và đánh giá mở rộng cơ chế phòng thủ chứng minh được PatchGuard trên tập dữ liệu ảnh độ phân giải thấp CIFAR-10. Bằng cách kết hợp mạng có trường thu nhận nhỏ (BagNet và DS-ResNet) với cơ chế phát hiện và che mặt nạ bền vững, PatchGuard khoanh vùng ảnh hưởng của miếng dán và đưa ra đảm bảo toán học không phụ thuộc vào thuật toán tấn công. Kết quả tái lập trên 10.000 ảnh kiểm thử xác nhận các nhận định cốt lõi với sai lệch không quá 0,05 điểm phần trăm ở Mask-BN và Mask-DS, đồng thời lý giải hiện tượng tăng độ chính xác bền vững ở phương pháp đối chứng CBN do bộ trọng số công khai đã qua huấn luyện đối kháng chứng minh được. Nghiên cứu cũng thiết kế mở rộng kiểm tra giới hạn kích thước miếng dán, mặt nạ bảo vệ quá thận trọng và chi phí độ trễ suy luận trên phần cứng thực tế.}
+\noindent\textit{Các mạng nơ-ron tích chập sâu dù đạt độ chính xác phân loại ảnh rất cao nhưng vẫn dễ bị đánh lừa bởi miếng dán đối kháng cục bộ có diện tích rất nhỏ. Nghiên cứu này tái lập và đánh giá mở rộng cơ chế phòng thủ chứng minh được PatchGuard trên tập ảnh độ phân giải thấp CIFAR-10. Bằng cách kết hợp mạng có trường thu nhận nhỏ (BagNet và DS-ResNet) với phép phát hiện và che mặt nạ bền vững, PatchGuard giam hãm phạm vi lây nhiễm của miếng dán và cung cấp bảo chứng toán học độc lập với thuật toán tấn công. Kết quả tái lập trên 10.000 ảnh kiểm thử khớp bài gốc trong sai số không quá 0,05 điểm phần trăm ở Mask-BN và Mask-DS, đồng thời làm rõ nguyên nhân tăng độ chính xác bền vững ở đối chứng CBN do trọng số công khai đã qua huấn luyện đối kháng chứng minh được. Thực nghiệm mở rộng trên CIFAR-10 chỉ ra ngưỡng sụp đổ chứng minh tại miếng dán chiếm 25\% ảnh, mức nhạy cao khi đặt mặt nạ dự phòng lớn (PRA giảm từ 47,32\% xuống 17,87\%), và sự phân hóa rõ về độ trễ suy luận thực tế khi Mask-BN (11,26 ms/ảnh) nhanh gấp 9,1 lần Mask-DS (102,10 ms/ảnh).}
 
 \noindent\textit{\textbf{Từ khóa:} An toàn học máy, chứng minh bền vững, CIFAR-10, miếng dán đối kháng, PatchGuard, trường thu nhận nhỏ.}
 
-\vspace{0.5em}
+\vspace{0.45em}
 
-% --- ABSTRACT TIẾNG ANH ---
 \noindent\textbf{ABSTRACT}
 
-\noindent\textit{Despite achieving remarkable image classification performance, deep convolutional neural networks remain highly vulnerable to localized adversarial patches that occupy only a tiny fraction of an image. This study reproduces and extends PatchGuard, a provably robust defense against adversarial patch attacks, on the low-resolution CIFAR-10 benchmark. By combining small-receptive-field feature extractors (BagNet and DS-ResNet) with a robust masking aggregation mechanism, PatchGuard bounds patch corruption and provides attack-independent robustness certificates. Our reproduction across all 10,000 CIFAR-10 test images confirms the core claims within 0.05 percentage points for both Mask-BN and Mask-DS, while explaining the observed discrepancy on the Clipped BagNet (CBN) baseline through the provably adversarially trained public checkpoint. Furthermore, we design controlled extensions on CIFAR-10 to stress-test larger patch sizes, evaluate over-conservative masks, and benchmark per-image inference latency on GPU hardware.}
+\noindent\textit{Although deep convolutional neural networks achieve strong image classification accuracy, they remain vulnerable to localized adversarial patches covering only a tiny image region. This study reproduces and extends PatchGuard, a provably robust patch defense, on the low-resolution CIFAR-10 dataset. By combining small-receptive-field models (BagNet and DS-ResNet) with robust masking aggregation, PatchGuard bounds patch corruption and yields attack-independent robustness guarantees. Across all 10,000 test images, our reproduction matches the original figures within 0.05 percentage points for Mask-BN and Mask-DS, and explains the higher robustness of the Clipped BagNet (CBN) baseline via the publicly released adversarially trained checkpoint. Controlled extensions on CIFAR-10 reveal a certification breakdown at 25\% patch area, substantial sensitivity to over-conservative masks (provable accuracy dropping from 47.32\% to 17.87\%), and a sharp real-time latency contrast where Mask-BN (11.26 ms/image) runs 9.1 times faster than Mask-DS (102.10 ms/image).}
 
 \noindent\textit{\textbf{Keywords:} Adversarial patch, CIFAR-10, machine learning security, PatchGuard, provable robustness, small receptive field.}
 
-\vspace{0.5em}
+\vspace{0.45em}
 \hrule
-\vspace{0.8em}
+\vspace{0.75em}
 
-% ==============================================================================
 \section{Giới thiệu}
 \label{sec:intro}
 
-Trong thập kỷ qua, mạng nơ-ron tích chập sâu (\textit{Convolutional Neural Networks} — CNN) đã trở thành nền tảng cho nhiều hệ thống thị giác máy tính trọng yếu như nhận diện biển báo giao thông trên xe tự hành, giám sát an ninh và hỗ trợ chẩn đoán hình ảnh. Tuy nhiên, song hành với độ chính xác ngày càng cao là rủi ro nghiêm trọng từ các mẫu đối kháng (\textit{adversarial examples}), đặc biệt là tấn công \textbf{miếng dán đối kháng} (\textit{adversarial patch}). Khác với dạng nhiễu chuẩn $L_p$ vốn đòi hỏi thay đổi toàn bộ điểm ảnh với biên độ rất nhỏ và khó hiện thực hóa ngoài thực địa, một miếng dán đối kháng chỉ chiếm một vùng cục bộ rất nhỏ nhưng có thể mang giá trị điểm ảnh tùy ý \citep{brown2017adversarial,karmon2018lavan}. Nguy hiểm hơn, miếng dán này có thể được in ra giấy và dán trực tiếp lên đối tượng trong thế giới vật lý để đánh lừa cảm biến camera mà không cần xâm nhập vào hệ thống phần mềm.
+Mạng nơ-ron tích chập sâu (\textit{Convolutional Neural Networks} — CNN) hiện được ứng dụng rộng rãi trong nhiều hệ thống thị giác máy tính quan trọng như nhận diện biển báo giao thông, giám sát an ninh hay phân tích ảnh y tế. Tuy vậy, độ chính xác cao trên dữ liệu sạch không đồng nghĩa với độ an toàn khi vận hành thực tế. Một trong những mối đe dọa thực tiễn nhất là \textbf{tấn công miếng dán đối kháng} (\textit{adversarial patch}): khác với nhiễu chuẩn $L_p$ vốn phải tác động lên toàn ảnh với biên độ rất nhỏ, kẻ tấn công chỉ cần thay đổi tùy ý giá trị điểm ảnh bên trong một ô vuông nhỏ đặt ở bất kỳ đâu trên ảnh \citep{brown2017adversarial,karmon2018lavan}. Đáng lo ngại hơn, miếng dán này có thể được in ra và dán trực tiếp lên đối tượng ngoài đời thực để đánh lừa cảm biến camera mà không cần xâm nhập hệ thống.
 
-Nhiều phương pháp phòng thủ thực nghiệm (\textit{empirical defenses}) đã được đề xuất nhằm phát hiện hoặc làm suy yếu miếng dán đối kháng, song phần lớn nhanh chóng bị vượt qua trước kẻ tấn công thích nghi (\textit{adaptive attackers}) nắm rõ cơ chế phòng thủ \citep{chiang2020certified}. Thực tế này thúc đẩy hướng nghiên cứu \textbf{phòng thủ chứng minh được} (\textit{provably robust defense}), trong đó mô hình không chỉ phân loại đúng trên ảnh sạch mà còn cung cấp bảo chứng toán học rằng không tồn tại bất kỳ miếng dán hợp lệ nào trong mô hình đe dọa có thể làm sai lệch dự đoán. Dù vậy, các phương pháp chứng minh tiên phong như \textit{Interval Bound Propagation} (IBP) \citep{chiang2020certified}, \textit{Clipped BagNet} (CBN) \citep{zhang2020clipped} hay \textit{De-randomized Smoothing} (DS) \citep{levine2020derandomized} vẫn đối mặt với hạn chế đáng kể về độ chính xác bền vững chứng minh được (\textit{Provable Robust Accuracy} — PRA), độ chính xác trên ảnh sạch (\textit{Clean Accuracy}) hoặc chi phí tính toán.
+Nhiều cơ chế phòng thủ thực nghiệm đã được đề xuất để lọc hoặc phát hiện miếng dán, song phần lớn nhanh chóng bị qua mặt trước kẻ tấn công thích nghi (\textit{adaptive attacker}) nắm rõ cách hệ thống vận hành \citep{chiang2020certified}. Thực trạng này thúc đẩy hướng nghiên cứu \textbf{phòng thủ chứng minh được} (\textit{provably robust defense}), nơi mô hình đưa ra bảo đảm toán học rằng mọi miếng dán hợp lệ trong phạm vi đe dọa đều không thể làm đổi nhãn đúng. Dù vậy, các giải pháp tiên phong như \textit{Interval Bound Propagation} (IBP) \citep{chiang2020certified}, \textit{Clipped BagNet} (CBN) \citep{zhang2020clipped} và \textit{De-randomized Smoothing} (DS) \citep{levine2020derandomized} vẫn còn hạn chế đáng kể về độ chính xác bền vững chứng minh được (\textit{Provable Robust Accuracy} — PRA), độ chính xác sạch (\textit{Clean Accuracy}) hoặc chi phí tính toán.
 
-Nhằm khắc phục các giới hạn trên, \citet{xiang2021patchguard} giới thiệu \textbf{PatchGuard} tại hội nghị \textit{USENIX Security 2021}. Ý tưởng trung tâm của PatchGuard là kết hợp hai tầng bảo vệ: thu hẹp trường thu nhận (\textit{small receptive field}) của bộ trích xuất đặc trưng để giam hãm phạm vi lây nhiễm của miếng dán, và áp dụng cơ chế tổng hợp che mặt nạ bền vững (\textit{robust masking}) nhằm loại bỏ cụm đặc trưng khả nghi có tổng bằng chứng tập trung bất thường. Nhờ đó, hai biến thể \texttt{Mask-BN} và \texttt{Mask-DS} đạt mức PRA vượt trội so với các phương pháp tiền nhiệm trên ImageNet, ImageNette và CIFAR-10.
+Để giải quyết những hạn chế này, \citet{xiang2021patchguard} đề xuất \textbf{PatchGuard} tại hội nghị \textit{USENIX Security 2021}. Phương pháp kết hợp hai ý tưởng bổ trợ nhau: thu hẹp trường thu nhận (\textit{small receptive field}) để giam hãm ảnh hưởng của miếng dán vào một vùng nhỏ trên bản đồ đặc trưng, sau đó dùng phép tổng hợp che mặt nạ bền vững (\textit{robust masking}) nhằm loại bỏ cụm đặc trưng có tổng bằng chứng cao bất thường. Nhờ đó, hai biến thể \texttt{Mask-BN} và \texttt{Mask-DS} cải thiện rõ rệt PRA trên ImageNet, ImageNette và CIFAR-10.
 
-Tuy nhiên, việc kiểm chứng khả năng tái lập của PatchGuard trên môi trường thư viện hiện đại cũng như đánh giá sâu hành vi của phương pháp trên ảnh độ phân giải thấp vẫn còn nhiều điểm cần làm rõ. Cụ thể, trong bài báo gốc \citep{xiang2021patchguard}, các khảo sát chi tiết về giới hạn kích thước miếng dán lớn, mặt nạ bảo vệ quá thận trọng (\textit{over-conservative mask}) và độ trễ suy luận thực tế chủ yếu chỉ được báo cáo trên bộ ảnh độ phân giải cao ImageNette ($224 \times 224$), chưa có đánh giá đầy đủ trên \textbf{CIFAR-10} ($32 \times 32$). Ngoài ra, kho trọng số công khai của tác giả chỉ phát hành bản BagNet đã qua huấn luyện đối kháng chứng minh được, đặt ra yêu cầu kiểm chứng trực tiếp ảnh hưởng của điều này lên kết quả đối chứng \texttt{CBN}.
+Tuy nhiên, khi xem xét triển khai và tái lập PatchGuard trên môi trường thư viện hiện đại, nhóm nhận thấy còn hai khoảng trống thực tế đáng chú ý. Thứ nhất, các phân tích sâu trong bài báo gốc \citep{xiang2021patchguard} về giới hạn kích thước miếng dán lớn, tác động của mặt nạ bảo vệ quá thận trọng (\textit{over-conservative mask}) và chi phí độ trễ suy luận đều chỉ thực hiện trên ảnh độ phân giải cao ImageNette ($224 \times 224$), chưa được khảo sát có hệ thống trên ảnh độ phân giải thấp \textbf{CIFAR-10} ($32 \times 32$). Thứ hai, kho mã công khai chỉ phát hành duy nhất bản trọng số BagNet đã qua huấn luyện đối kháng chứng minh được, cần được kiểm chứng kỹ tác động của chi tiết này khi đối chiếu với phương pháp \texttt{CBN}.
 
-Từ những phân tích trên, nghiên cứu này thực hiện ba mục tiêu chính:
+Từ các nhận xét trên, nghiên cứu này thực hiện ba nội dung chính:
 \begin{enumerate}
-  \item \textbf{Tái lập định lượng ba tuyên bố cốt lõi (C1--C3) trên tập CIFAR-10:} Chạy lại toàn bộ các cấu hình chính của \texttt{Mask-BN} (BagNet-17), \texttt{Mask-DS} (DS-4-ResNet-18), các phương pháp đối chứng (\texttt{CBN}, \texttt{DS}) và mô hình không phòng thủ (\texttt{ResNet-50}, \texttt{BagNet-17}) tương ứng với Bảng 4, Bảng 5 và Bảng 14 trong \citet{xiang2021patchguard}, kèm khảo sát đánh đổi kích thước trường thu nhận (\texttt{BagNet-9/17/33}).
-  \item \textbf{Phân tích sai khác và xác minh tính lặp lại:} Kiểm chứng tính tất định qua nhiều hạt giống ngẫu nhiên (\textit{random seeds}) và giải thích bằng bằng chứng thực nghiệm nguyên nhân sai lệch ở \texttt{CBN} cũng như phạm vi tái lập của tuyên bố C3.
-  \item \textbf{Mở rộng thực nghiệm kiểm tra giới hạn và chi phí triển khai trên CIFAR-10:} Triển khai ba thí nghiệm có đối chứng gồm tăng kích thước miếng dán vượt chuẩn (E1), đánh giá mặt nạ quá thận trọng theo Bổ đề 2 (E2), đo độ trễ suy luận trên GPU Tesla T4 (E3), kèm ứng dụng minh họa trực quan cơ chế phát hiện và che mặt nạ.
+  \item \textbf{Tái lập 3 tuyên bố cốt lõi (C1--C3) trên CIFAR-10:} Chạy lại 14 cấu hình gồm \texttt{Mask-BN}, \texttt{Mask-DS}, \texttt{CBN}, \texttt{DS}, \texttt{ResNet-50}, \texttt{BagNet-17} (tương ứng Bảng 4, 5, 14 của bài gốc) và khảo sát thêm ảnh hưởng trường thu nhận trên \texttt{BagNet-9/17/33}.
+  \item \textbf{Kiểm chứng tính lặp lại và giải thích sai khác:} Chạy lặp 3 hạt giống ngẫu nhiên để xác minh tính tất định của thuật toán chứng minh, đồng thời đối chiếu nguyên nhân sai khác ở \texttt{CBN} bằng dữ liệu thực nghiệm.
+  \item \textbf{Mở rộng có đối chứng (E1--E3) và Demo trực quan trên CIFAR-10:} Thực hiện 26 lượt chạy mở rộng nhằm kiểm tra điểm gãy khi tăng cỡ patch tới 25\% (E1), đo độ nhạy với mặt nạ bảo thủ tới $14 \times 14$ sau khi vá lỗi mã nguồn gốc (E2), phân rã độ trễ suy luận GPU/CPU của 5 mô hình trên Tesla T4 (E3), và dựng notebook minh họa trực quan cho cả phòng thủ chuẩn lẫn phần mở rộng.
 \end{enumerate}
 
-% ==============================================================================
 \section{Phương pháp}
 \label{sec:method}
 
 \subsection{Mô hình đe dọa và độ đo đánh giá}
 \label{sec:threat}
 
-Xét bài toán phân loại ảnh với đầu vào sạch $x \in [0,1]^{H \times W \times C}$ thuộc nhãn đúng $y \in \{0, 1, \dots, K-1\}$. Kẻ tấn công thực hiện \textbf{tấn công né tránh không mục tiêu tại thời điểm kiểm thử} (\textit{untargeted test-time evasion attack}) bằng cách thay đổi tùy ý giá trị các điểm ảnh bên trong \textbf{một vùng hình vuông liên tiếp duy nhất} có kích thước tối đa $p \times p$ tại bất kỳ vị trí nào trên ảnh (kể cả che trực tiếp lên vật thể chính). Tập mọi ảnh đối kháng hợp lệ tạo từ $x$ được ký hiệu là $\mathcal{A}_p(x)$. Kẻ tấn công được giả định có năng lực hộp trắng hoàn toàn (\textit{white-box adaptive attacker}), biết toàn bộ kiến trúc, trọng số và thuật toán phòng thủ, đồng thời không bị giới hạn phương pháp tối ưu.
+Xét mô hình phân loại ảnh $f$ với ảnh đầu vào sạch $x \in [0,1]^{H \times W \times C}$ mang nhãn đúng $y \in \{0, 1, \dots, K-1\}$. Kẻ tấn công thực hiện \textbf{tấn công né tránh không mục tiêu ở thời điểm kiểm thử} (\textit{untargeted test-time evasion}): thay đổi tùy ý giá trị điểm ảnh trong \textbf{một ô vuông liên tiếp duy nhất} kích thước tối đa $p \times p$ tại mọi tọa độ có thể trên ảnh (kể cả che trực tiếp lên vật thể chính). Tập các ảnh đối kháng hợp lệ tạo từ $x$ ký hiệu là $\mathcal{A}_p(x)$. Kẻ tấn công được giả định có năng lực hộp trắng hoàn toàn (\textit{white-box adaptive attacker}), biết đầy đủ kiến trúc, trọng số và thuật toán phòng thủ, đồng thời không bị giới hạn phương pháp tối ưu.
 
-Về phía người phòng thủ, hệ thống biết cận trên kích thước miếng dán $p$ nhưng không biết tọa độ đặt miếng dán cũng như nội dung bên trong. Hiệu năng mô hình phòng thủ $f$ được đánh giá qua hai thước đo:
+Người phòng thủ biết cận trên kích thước miếng dán $p$, nhưng không biết vị trí đặt hay giá trị điểm ảnh trong miếng dán. Chất lượng phòng thủ được đánh giá đồng thời theo hai thước đo:
 \begin{itemize}
-  \item \textbf{Độ chính xác sạch (\textit{Clean Accuracy}):} Tỷ lệ ảnh kiểm thử sạch thỏa mãn $f(x) = y$.
-  \item \textbf{Độ chính xác bền vững chứng minh được (\textit{Provable Robust Accuracy} — PRA):} Tỷ lệ ảnh kiểm thử sạch vừa phân loại đúng vừa được chứng minh toán học rằng $\forall x' \in \mathcal{A}_p(x),\, f(x') = y$. Vì không phụ thuộc thuật toán tấn công cụ thể, PRA là cận dưới chắc chắn cho độ bền vững của mô hình.
+  \item \textbf{Clean Accuracy:} Tỷ lệ ảnh kiểm thử sạch không bị tấn công mà $f(x) = y$.
+  \item \textbf{Provable Robust Accuracy (PRA):} Tỷ lệ ảnh sạch vừa được phân loại đúng, vừa được chứng minh toán học rằng $\forall x' \in \mathcal{A}_p(x),\, f(x') = y$. Vì độc lập với mọi thuật toán tấn công cụ thể, PRA đóng vai trò cận dưới chắc chắn cho độ bền vững.
 \end{itemize}
 
 \subsection{Nguyên lý hai tầng của PatchGuard}
 \label{sec:pipeline}
 
-Khảo sát trên CIFAR-10 của \citet{xiang2021patchguard} chỉ ra rằng mạng CNN truyền thống như ResNet-50 sụp đổ trước miếng dán chiếm 3\% diện tích ảnh (lỗi toàn cục đạt 95,5\%) do hai lỗ hổng kết hợp: (i) trường thu nhận ở các lớp sâu gần như phủ toàn bộ bức ảnh khiến miếng dán nhỏ làm nhiễm độc phần lớn đặc trưng cục bộ, và (ii) phép tổng hợp tuyến tính không có chặn cho phép một nhóm nhỏ đặc trưng bị thao túng sinh ra giá trị logit cực lớn áp đảo lớp đúng. PatchGuard giải quyết đồng thời hai điểm yếu này bằng đường ống hai tầng như trình bày ở Hình~\ref{fig:pipeline}.
+Mạng CNN tiêu chuẩn như ResNet-50 sụp đổ trước miếng dán chiếm 3\% diện tích ảnh trên CIFAR-10 (lỗi toàn cục đạt 95,5\%) do hai nguyên nhân gắn liền nhau: trường thu nhận ở lớp sâu quá rộng khiến miếng dán nhỏ làm nhiễm độc hầu hết bản đồ đặc trưng, và phép gộp trung bình không chặn cho phép cụm đặc trưng độc hại sinh ra logit cực đại lấn át vùng ảnh sạch \citep{xiang2021patchguard}. PatchGuard xử lý cả hai lỗ hổng thông qua đường ống hai tầng ở Hình~\ref{fig:pipeline}.
 
 \begin{figure}[htbp]
   \centering
   \begin{tikzpicture}[
-    node distance=0.45cm and 0.42cm,
+    node distance=0.42cm and 0.38cm,
     box/.style={rectangle, rounded corners=4pt, draw=pgnavy, thick, fill=pglight,
-                text width=2.45cm, minimum height=1.55cm, align=center, font=\footnotesize},
+                text width=2.42cm, minimum height=1.50cm, align=center, font=\footnotesize},
     arrow/.style={-{Stealth[length=6pt]}, thick, color=pgnavy}
   ]
     \node[box, fill=pgnavy!10] (in) {\textbf{Ảnh đầu vào $x$}\\Sạch hoặc gắn\\patch $p \times p$};
     \node[box, right=of in, fill=blue!8] (rf) {\textbf{Tầng 1: Small RF}\\BagNet-17 / DS-4\\Bản đồ cục bộ $u$};
     \node[box, right=of rf, fill=pgteal!10, draw=pgteal] (clip) {\textbf{Cắt xén}\\$u \leftarrow \text{clip}(u, 0, c_h)$\\Chặn giá trị âm};
     \node[box, right=of clip, fill=pgcoral!10, draw=pgcoral] (mask) {\textbf{DETECT \& MASK}\\Cửa sổ $w$ lớn nhất\\Che nếu $M_c/S_c > T$};
-    \node[box, right=of mask, fill=pggreen!12, draw=pggreen] (out) {\textbf{Dự đoán $\hat{y}$}\\$\arg\max_c e_c$\\Bền vững chứng minh};
+    \node[box, right=of mask, fill=pggreen!12, draw=pggreen] (out) {\textbf{Dự đoán $\hat{y}$}\\$\arg\max_c e_c$\\Bảo chứng PRA};
 
     \draw[arrow] (in) -- (rf);
     \draw[arrow] (rf) -- (clip);
     \draw[arrow] (clip) -- (mask);
     \draw[arrow] (mask) -- (out);
   \end{tikzpicture}
-  \caption{Sơ đồ đường ống hai tầng của cơ chế phòng thủ PatchGuard.}
+  \caption{Đường ống hai tầng của cơ chế phòng thủ PatchGuard.}
   \label{fig:pipeline}
 \end{figure}
 
-\paragraph{Tầng 1 — Cô lập phạm vi lây nhiễm bằng trường thu nhận nhỏ.}
-Mỗi phần tử trên bản đồ đặc trưng cục bộ $u = g_\theta(x) \in \mathbb{R}^{H' \times W' \times K}$ chỉ phụ thuộc vào một vùng ảnh kích thước $r \times r$ trượt theo bước nhảy $s$. Khi xuất hiện miếng dán vuông cạnh $p$, tập hợp mọi phần tử đặc trưng có thể bị ảnh hưởng luôn nằm trọn trong một cửa sổ liên tiếp kích thước $w \times w$ với:
+\paragraph{Tầng 1 — Thu nhỏ trường thu nhận.}
+Bộ trích xuất $g_\theta$ tạo ra bản đồ đặc trưng cục bộ $u = g_\theta(x) \in \mathbb{R}^{H' \times W' \times K}$, trong đó mỗi phần tử chỉ nhìn vào một vùng ảnh nhỏ $r \times r$ dịch chuyển theo bước nhảy $s$. Khi đó, một miếng dán vuông cạnh $p$ chỉ có thể ảnh hưởng tối đa tới một cửa sổ liên tiếp kích thước $w \times w$ trên bản đồ đặc trưng:
 \begin{equation}
   w = \left\lceil \frac{p + r - 1}{s} \right\rceil
   \label{eq:window}
 \end{equation}
-Nghiên cứu khảo sát cả hai biến thể kiến trúc trên bộ dữ liệu CIFAR-10 ($32 \times 32$, $K = 10$):
+Trên CIFAR-10 ($32 \times 32$, 10 lớp), hai nhánh kiến trúc được triển khai như sau:
 \begin{itemize}
-  \item \textbf{\texttt{Mask-BN} (BagNet):} Sử dụng họ kiến trúc BagNet \citep{brendel2019approximating}, thay phần lớn nhân tích chập $3 \times 3$ của ResNet-50 bằng $1 \times 1$ với bước nhảy $s = 8$ để cố định $r \in \{9, 17, 33\}$. Theo mã nguồn gốc, ảnh CIFAR-10 được nội suy Bicubic lên $192 \times 192$, tạo lưới logit cục bộ kích thước $22 \times 22 \times 10$ với BagNet-17. Tương ứng với patch 0,4\% ($p = 12$) và 2,4\% ($p = 30$), cửa sổ nhiễm độc tối đa lần lượt là $w = 4$ và $w = 6$.
-  \item \textbf{\texttt{Mask-DS} (De-randomized Smoothing):} Dùng mạng DS-4-ResNet-18 \citep{levine2020derandomized} trực tiếp trên ảnh $32 \times 32$, cắt thành 32 dải cột dọc có bề rộng $b = 4$ (cuộn vòng tại biên ảnh, $s = 1$). Đầu ra xác suất hậu nghiệm (\textit{softmax confidence}) hợp thành bản đồ đặc trưng 1 chiều $32 \times 1 \times 10$. Số dải dọc tối đa bị miếng dán $p \times p$ chạm tới là $w = p + b - 1$ (tức $w = 5$ với patch 0,4\% kích thước $2 \times 2$, và $w = 8$ với patch 2,4\% kích thước $5 \times 5$).
+  \item \textbf{\texttt{Mask-BN} (BagNet):} Thay phần lớn lớp tích chập $3 \times 3$ của ResNet-50 bằng $1 \times 1$ với $s = 8$ để cố định $r \in \{9, 17, 33\}$ \citep{brendel2019approximating}. Ảnh CIFAR-10 được nội suy Bicubic lên $192 \times 192$, cho bản đồ logit cục bộ $22 \times 22 \times 10$ ở BagNet-17. Với patch 0,4\% ($p=12$) và 2,4\% ($p=30$), cửa sổ nhiễm tối đa lần lượt là $w=4$ và $w=6$.
+  \item \textbf{\texttt{Mask-DS} (DS-4-ResNet-18):} Cắt trực tiếp ảnh $32 \times 32$ thành 32 dải cột dọc bề rộng $b=4$ (cuộn vòng quanh biên, $s=1$) rồi gom xác suất hậu nghiệm thành bản đồ 1 chiều $32 \times 1 \times 10$ \citep{levine2020derandomized}. Số dải tối đa chạm vào patch $p \times p$ là $w = p + b - 1$ (ứng với $w=5$ cho patch 0,4\% cỡ $2 \times 2$, và $w=8$ cho patch 2,4\% cỡ $5 \times 5$).
 \end{itemize}
 
 \subsection{Thuật toán Che mặt nạ Bền vững và Chứng minh Toán học}
 \label{sec:algorithms}
 
 \paragraph{Thuật toán 1 (\texttt{ROBUSTMASKING}).}
-Tầng 2 thực hiện phép tổng hợp an toàn trên bản đồ cục bộ $u$ theo Thuật toán~\ref{alg:robustmasking}. Việc chặn dưới tại $c_l = 0$ giữ vai trò quyết định: kẻ tấn công không thể bơm giá trị âm lớn vào vùng miếng dán để kéo điểm của lớp đúng xuống $-\infty$; mức thiệt hại tối đa trong vùng bị che chỉ dừng ở việc xóa bằng chứng dương sẵn có về $0$. Với ngưỡng mặc định $T = 0$, cửa sổ kích thước $w$ có tổng lớn nhất của từng lớp luôn bị loại bỏ.
+Tại tầng 2 (Thuật toán~\ref{alg:robustmasking}), bước cắt xén $c_l = 0$ ngăn kẻ tấn công đặt giá trị âm rất lớn vào vùng miếng dán nhằm kéo tổng điểm lớp đúng xuống $-\infty$; tổn thất xấu nhất trong vùng bị che chỉ dừng ở mức $0$. Tiếp đó, hệ thống tìm cửa sổ kích thước $w$ có tổng bằng chứng lớn nhất cho từng lớp độc lập và loại bỏ nếu tỷ lệ tập trung vượt ngưỡng $T$. Với thiết lập mặc định $T = 0$, cửa sổ cực đại của mỗi lớp luôn được loại bỏ.
 
 \begin{algorithm}[htbp]
   \caption{\texttt{ROBUSTMASKING} — Suy luận che mặt nạ bền vững \citep{xiang2021patchguard}}
   \label{alg:robustmasking}
   \begin{algorithmic}[1]
-    \Require Ảnh đầu vào $x$, bộ trích xuất cục bộ $g_\theta$, kích thước cửa sổ $w$, cận cắt $[c_l, c_h]$, ngưỡng $T \in [0, 1]$
-    \Ensure Nhãn dự đoán bền vững $\hat{y}$
+    \Require Ảnh đầu vào $x$, bộ trích xuất $g_\theta$, kích thước cửa sổ $w$, cận cắt $[c_l, c_h]$, ngưỡng $T \in [0, 1]$
+    \Ensure Nhãn dự đoán $\hat{y}$
     \State $u \gets \operatorname{clip}(g_\theta(x), c_l, c_h) \in \mathbb{R}^{H' \times W' \times K}$ \Comment{Mặc định $c_l = 0, c_h = +\infty$}
     \For{mỗi lớp $c \in \{0, \dots, K-1\}$}
-      \State $S_c \gets \sum_{i,j} u_{i,j,c}$ \Comment{Tổng bằng chứng toàn ảnh của lớp $c$}
-      \State $M_c \gets \max_{m \in \mathcal{W}_w} \sum_{(i,j) \in m} u_{i,j,c}$ \Comment{Bước \texttt{DETECT}: cửa sổ $w$ lớn nhất}
+      \State $S_c \gets \sum_{i,j} u_{i,j,c}$
+      \State $M_c \gets \max_{m \in \mathcal{W}_w} \sum_{(i,j) \in m} u_{i,j,c}$ \Comment{Bước \texttt{DETECT}}
       \If{$S_c > 0$ \textbf{và} $M_c / S_c > T$}
-        \State $e_c \gets S_c - M_c$ \Comment{Che mặt nạ cửa sổ khả nghi}
+        \State $e_c \gets S_c - M_c$ \Comment{Loại bỏ cửa sổ khả nghi}
       \Else
         \State $e_c \gets S_c$
       \EndIf
@@ -195,63 +184,57 @@ Tầng 2 thực hiện phép tổng hợp an toàn trên bản đồ cục bộ 
   \end{algorithmic}
 \end{algorithm}
 
-\paragraph{Thuật toán 2 (\texttt{PROVABLE ANALYSIS}) và cơ sở lý thuyết.}
-Xét một vị trí cửa sổ bị nhiễm độc cố định $w^*$ trên bản đồ đặc trưng của ảnh sạch $x$: mọi phần tử nằm ngoài $w^*$ hoàn toàn bất biến trước kẻ tấn công. Theo Định lý 1 và Bổ đề 1 \citep{xiang2021patchguard}:
-\begin{itemize}
-  \item \textbf{Cận trên bằng chứng lớp sai ($c \neq y$):} Gọi $t_c = S_c - W_c(w^*)$ là tổng bằng chứng sạch của lớp sai $c$ nằm ngoài vùng $w^*$. Dù kẻ tấn công đặt giá trị lớn tùy ý bên trong $w^*$, nếu bước \texttt{DETECT} kích hoạt che mặt nạ thì cửa sổ bị trừ có tổng không nhỏ hơn tổng bên trong $w^*$ (nên tổng sau che $\le t_c$); còn nếu không kích hoạt che (chỉ xảy ra khi $T > 0$) thì bằng chứng cũng bị chặn trên bởi $t_c / (1 - T)$. Do đó, $\overline{e}_c(w^*) = t_c / (1 - T)$ (khi $T = 0$, $\overline{e}_c(w^*) = t_c$).
-  \item \textbf{Cận dưới bằng chứng lớp đúng ($y$):} Kịch bản xấu nhất xảy ra khi kẻ tấn công ép toàn bộ bằng chứng lớp đúng trong $w^*$ về $0$ (tạo bản đồ $u_y^{\text{out}} = u_y \odot (1 - \mathbf{1}_{w^*})$), đồng thời bước \texttt{DETECT} xóa thêm cửa sổ sạch có tổng lớn nhất $M_y^{\text{out}}$ trên phần còn lại. Khi $T = 0$, cận dưới của lớp đúng là $\underline{e}_y(w^*) = (S_y - W_y(w^*)) - M_y^{\text{out}}$.
-\end{itemize}
-Thuật toán~\ref{alg:provable} duyệt vét cạn toàn bộ mọi vị trí hợp lệ $w^*$ trên bản đồ sạch (289 vị trí với \texttt{Mask-BN} lưới $22 \times 22, w = 6$; 32 vị trí với \texttt{Mask-DS} kích thước $32 \times 1, w = 8$) để cấp chứng nhận bền vững. Ngoài ra, trong quá trình huấn luyện \textit{Provable Adversarial Training} của BagNet, mô hình chủ động trừ đi cửa sổ $6 \times 6$ lớn nhất của lớp đúng ngay ở bước lan truyền thuận, buộc mạng phân bổ bằng chứng nhận diện đều trên nhiều vùng của vật thể.
+\paragraph{Thuật toán 2 (\texttt{PROVABLE ANALYSIS}) và huấn luyện đối kháng.}
+Xét một vị trí vùng nhiễm độc $w^*$ bất kỳ trên bản đồ đặc trưng ảnh sạch: mọi phần tử ngoài $w^*$ là bất biến. Gọi $t_c = S_c - W_c(w^*)$ là tổng bằng chứng sạch của lớp sai $c \neq y$ ngoài $w^*$. Theo Định lý 1 và Bổ đề 1 \citep{xiang2021patchguard}, điểm lớp sai sau che không thể vượt quá cận trên $\overline{e}_c(w^*) = t_c / (1 - T)$ (bằng đúng $t_c$ khi $T = 0$). Ngược lại, trong kịch bản tệ nhất cho lớp đúng $y$, miếng dán xóa sạch vùng $w^*$ về $0$ và bước \texttt{DETECT} tiếp tục trừ đi cửa sổ lớn nhất $M_y^{\text{out}}$ trên phần còn lại, tạo cận dưới $\underline{e}_y(w^*) = (S_y - W_y(w^*)) - M_y^{\text{out}}$ (khi $T = 0$). Thuật toán~\ref{alg:provable} duyệt toàn bộ các vị trí $w^*$ hợp lệ (289 vị trí với \texttt{Mask-BN} $22 \times 22, w=6$; 32 vị trí với \texttt{Mask-DS} $32 \times 1, w=8$) để cấp chứng nhận bền vững. Khi huấn luyện \textit{Provable Adversarial Training}, BagNet chủ động trừ cửa sổ $6 \times 6$ lớn nhất của lớp đúng ngay lúc lan truyền thuận để buộc mô hình học đặc trưng phân tán trên nhiều vùng ảnh.
 
 \begin{algorithm}[htbp]
   \caption{\texttt{PROVABLE ANALYSIS} — Chứng minh bền vững trên ảnh sạch \citep{xiang2021patchguard}}
   \label{alg:provable}
   \begin{algorithmic}[1]
-    \Require Bản đồ đặc trưng ảnh sạch $u = \operatorname{clip}(g_\theta(x), 0, c_h)$, nhãn đúng $y$, cửa sổ $w$, ngưỡng $T$
-    \Ensure Trạng thái chứng nhận: $0$ (sai sạch), $1$ (có thể bị tấn công), $2$ (bền vững chứng minh được)
+    \Require Bản đồ sạch $u = \operatorname{clip}(g_\theta(x), 0, c_h)$, nhãn đúng $y$, cửa sổ $w$, ngưỡng $T$
+    \Ensure $0$ (sai sạch), $1$ (có thể bị tấn công), hoặc $2$ (bền vững chứng minh được)
     \State Tính $S_c = \sum_{i,j} u_{i,j,c}$; nếu $\arg\max_c S_c \neq y$ thì \Return $0$
-    \For{mỗi vị trí vùng nhiễm độc hợp lệ $w^* \in \mathcal{W}_w$}
-      \For{mỗi lớp sai $c \neq y$}
-        \State $\overline{e}_c \gets (S_c - W_c(w^*)) / (1 - T)$ \Comment{Cận trên theo Bổ đề 1}
-      \EndFor
-      \State Đặt $u_y^{\text{out}} \gets u_y \odot (1 - \mathbf{1}_{w^*})$ và tìm cửa sổ lớn nhất $M_y^{\text{out}}$ trên $u_y^{\text{out}}$
-      \State Tính cận dưới $\underline{e}_y$ (với $T = 0$: $\underline{e}_y = S_y - W_y(w^*) - M_y^{\text{out}}$)
+    \For{mỗi vị trí hợp lệ $w^* \in \mathcal{W}_w$}
+      \State Tính cận trên lớp sai: $\overline{e}_c \gets (S_c - W_c(w^*)) / (1 - T)$ với mọi $c \neq y$
+      \State Đặt $u_y^{\text{out}} \gets u_y \odot (1 - \mathbf{1}_{w^*})$, tìm $M_y^{\text{out}}$ lớn nhất và tính cận dưới $\underline{e}_y$
       \If{$\underline{e}_y \le \max_{c \neq y} \overline{e}_c$}
-        \State \Return $1$ \Comment{Tồn tại vị trí có khả năng bị tấn công}
+        \State \Return $1$
       \EndIf
     \EndFor
-    \State \Return $2$ \Comment{Chứng minh bền vững cho mọi vị trí $w^*$}
+    \State \Return $2$
   \end{algorithmic}
 \end{algorithm}
 
-\subsection{Các tuyên bố kiểm chứng và Thiết kế thực nghiệm mở rộng}
-\label{sec:claims}
+\subsection{Tuyên bố lựa chọn, Thiết kế Mở rộng và Môi trường Thực thi}
+\label{sec:setup}
 
-Nhóm lựa chọn kiểm chứng ba tuyên bố chính (C1--C3) từ \citet{xiang2021patchguard} trên CIFAR-10 và triển khai một hướng mở rộng có đối chứng (E1--E3):
+\paragraph{Ba tuyên bố kiểm chứng (C1--C3):}
+(i) \textbf{C1 (Bảng 4):} \texttt{Mask-BN} và \texttt{Mask-DS} đều đạt hiệu năng cao ở patch 0,4\% và 2,4\% trên CIFAR-10, trong đó \texttt{Mask-DS} vượt \texttt{Mask-BN} trên cả Clean Accuracy và PRA;
+(ii) \textbf{C2 (Bảng 4 \& 5):} \texttt{Mask-BN} vượt xa \texttt{CBN} trong khi Clean Accuracy chỉ giảm khoảng 1,5\% so với \texttt{BagNet-17} gốc (85,4\%; \texttt{ResNet-50} là 97,0\%), còn \texttt{Mask-DS} vượt \texttt{DS} ở cả hai độ đo (\texttt{IBP} không có trong kho mã gốc);
+(iii) \textbf{C3 (Bảng 14 \& khảo sát RF):} Xác minh mức PRA 47,3\% của bản \texttt{BagNet-17} huấn luyện đối kháng chứng minh được tại patch 2,4\%, kết hợp khảo sát thêm \texttt{BagNet-9} và \texttt{BagNet-33}.
+
+\paragraph{Thiết kế thực nghiệm mở rộng (Hướng 1 — 26 lượt chạy có đối chứng):}
+Lấy cấu hình gốc CIFAR-10 (patch 0,4\%, 2,4\%, mặt nạ khớp $v=w$) làm đối chứng cho 3 thí nghiệm:
 \begin{itemize}
-  \item \textbf{C1 (Bảng 4):} Cả \texttt{Mask-BN} (BagNet-17) và \texttt{Mask-DS} (DS-4-ResNet-18) đều đạt Clean Accuracy và PRA cao tại patch 0,4\% và 2,4\%; trên ảnh độ phân giải thấp CIFAR-10, \texttt{Mask-DS} vượt trội \texttt{Mask-BN} trên cả hai độ đo.
-  \item \textbf{C2 (Bảng 4 \& Bảng 5):} \texttt{Mask-BN} vượt xa \texttt{CBN} về PRA trong khi Clean Accuracy chỉ giảm khoảng 1,5 điểm phần trăm so với \texttt{BagNet-17} gốc (85,4\%; \texttt{ResNet-50} là 97,0\%); \texttt{Mask-DS} vượt \texttt{DS} ở cả hai độ đo (phương pháp \texttt{IBP} không đi kèm trong kho mã gốc nên nằm ngoài phạm vi chạy lại).
-  \item \textbf{C3 (Bảng 14 \& Khảo sát RF):} Xác minh mức PRA 47,3\% của \texttt{Mask-BN-17} (patch 2,4\%) khi dùng bản trọng số đã qua \textit{Provable Adversarial Training}, đồng thời chạy thêm \texttt{BagNet-9} và \texttt{BagNet-33} để đánh giá định lượng sự đánh đổi theo kích thước trường thu nhận.
-  \item \textbf{Hướng mở rộng 1 (Kiểm tra giới hạn mô hình đe dọa và chi phí triển khai trên CIFAR-10):} Lấy cấu hình chuẩn (patch 0,4\% và 2,4\%, mặt nạ khớp $v = w$) làm nhóm đối chứng cho ba thí nghiệm: \textbf{(E1)} tăng kích thước miếng dán lên $\approx 4{,}8\%$, $\approx 9{,}8\%$ và $25{,}0\%$ trên cả \texttt{Mask-DS} và \texttt{Mask-BN}; \textbf{(E2)} khảo sát mặt nạ bảo vệ quá thận trọng ($v > w$) theo Bổ đề 2 trên \texttt{Mask-BN-17} (nhóm tự cài đặt sạch bằng ảnh tích phân \textit{integral image} để tránh lỗi nhầm tên biến sẵn có ở dòng 318 và 325 trong hàm \texttt{provable\_masking\_large\_mask} của kho mã gốc khi $T > 0$); \textbf{(E3)} đo độ trễ suy luận trung bình mỗi ảnh (ms/ảnh, tách riêng GPU forward và CPU masking, 3 lượt $\times$ 500 ảnh có đồng bộ hóa \texttt{torch.cuda.synchronize()}) trên 5 mô hình.
+  \item \textbf{E1 (Stress-test kích thước patch):} Mở rộng diện tích miếng dán lên 4,8\%, 9,8\% và 25,0\% trên cả \texttt{Mask-BN-17} ($42, 60, 96$ px trên $192 \times 192$) lẫn \texttt{Mask-DS} ($7, 10, 16$ px trên $32 \times 32$).
+  \item \textbf{E2 (Mặt nạ quá thận trọng theo Bổ đề 2):} Cố định patch thật 2,4\% ($w=6$) trên \texttt{Mask-BN-17}, tăng dần mặt nạ phòng thủ $v \in \{6, 8, 10, 12, 14\}$. Trong quá trình triển khai, nhóm phát hiện hàm \texttt{provable\_masking\_large\_mask()} trong mã nguồn gốc (\texttt{utils/defense\_utils.py}, dòng 318 và 325) mắc 2 lỗi gõ nhầm tên biến (\texttt{NameError}) và phép chia $0/0$, nên đã viết bản vá độc lập \texttt{provable\_masking\_large\_mask\_fixed()} trong notebook mở rộng mà không chỉnh sửa kho mã gốc.
+  \item \textbf{E3 (Độ trễ suy luận đơn ảnh):} Đo trên 5 mô hình (\texttt{ResNet-50}, \texttt{BagNet-17}, \texttt{Mask-BN-17}, \texttt{DS-4-ResNet-18}, \texttt{Mask-DS}) với \texttt{batch\_size = 1}, 20 ảnh warm-up và 200 ảnh CIFAR-10 thật lặp qua 3 seed $\{42, 123, 456\}$ dùng \texttt{torch.cuda.synchronize()} để tách riêng thời gian GPU forward và CPU masking.
 \end{itemize}
 
-\subsection{Môi trường thực thi và kiểm soát tính lặp lại}
-\label{sec:env}
+\paragraph{Môi trường thực thi:}
+Toàn bộ 40 lượt chạy thực hiện trên \textbf{Google Colab} với GPU \textbf{NVIDIA Tesla T4} (15.360 MiB VRAM, driver 580.82.07), Linux 6.6.159, \textbf{Python 3.13.16}, \textbf{PyTorch 2.14.1+cu130} và \textbf{torchvision 0.29.1+cu130} (CUDA 13.0). Danh sách 721 gói thư viện được đóng băng trong \texttt{logs/requirements\_colab.txt}; 5 bộ trọng số CIFAR-10 tải từ Google Drive chính thức của tác giả. Mọi lượt chạy trên toàn bộ 10.000 ảnh test (\texttt{--skip 1}) đều lưu nguyên vẹn log thô để kiểm tra chéo.
 
-Toàn bộ thực nghiệm được chạy trên \textbf{Google Colab} sử dụng GPU \textbf{NVIDIA Tesla T4} (15.360 MiB VRAM, driver 580.82.07), hệ điều hành Linux 6.6.159, \textbf{Python 3.13.16}, \textbf{PyTorch 2.14.1+cu130} và \textbf{torchvision 0.29.1+cu130} (CUDA 13.0). Danh sách đầy đủ 721 gói thư viện được khóa trong \texttt{logs/requirements\_colab.txt}. Năm bộ trọng số CIFAR-10 (\texttt{bagnet9/17/33\_192\_cifar.pth}, \texttt{ds\_cifar.pth}, \texttt{resnet50\_192\_cifar.pth}) được tải từ kho Google Drive chính thức của tác giả. Mọi lượt chạy trên 10.000 ảnh kiểm thử (\texttt{--skip 1}) đều lưu nguyên vẹn đầu ra chuẩn (\texttt{stdout}) vào \texttt{logs/reproduce/*.txt}; riêng cấu hình \texttt{Mask-BN} (2,4\%) được lặp trên 3 hạt giống ngẫu nhiên $\{42, 123, 456\}$ để xác minh tính tất định của Thuật toán 2.
-
-% ==============================================================================
 \section{Kết quả và Thảo luận}
 \label{sec:results}
 
 \subsection{Kết quả tái lập các tuyên bố cốt lõi (C1, C2, C3)}
 \label{sec:repro_results}
 
-Bảng~\ref{tab:reproduce} tổng hợp kết quả tái lập của nhóm trên toàn bộ 10.000 ảnh kiểm thử CIFAR-10 đối chiếu trực tiếp với số liệu công bố trong Bảng 4 và Bảng 5 của \citet{xiang2021patchguard}.
+Bảng~\ref{tab:reproduce} và Hình~\ref{fig:reproduce} đối chiếu kết quả tái lập của nhóm trên 10.000 ảnh CIFAR-10 với số liệu gốc trong \citet{xiang2021patchguard}. Toàn bộ cấu hình của \texttt{Mask-BN}, \texttt{Mask-DS}, \texttt{DS}, \texttt{ResNet-50} và \texttt{BagNet-17} đều khớp bài gốc trong sai số không quá 0,05 điểm phần trăm (nằm trong biên độ làm tròn 1 chữ số thập phân của bài gốc). Tuyên bố \textbf{C1} được xác nhận rõ ràng: \texttt{Mask-DS} vượt \texttt{Mask-BN} ở cả Clean Accuracy (84,71\% vs 84,50\% tại 0,4\%; 84,59\% vs 83,86\% tại 2,4\%) và PRA (69,15\% vs 63,81\%; 57,71\% vs 47,32\%). Độ lệch chuẩn bằng $0{,}00\%$ trên 3 seed $\{42, 123, 456\}$ của \texttt{Mask-BN} (2,4\%) khẳng định tính tất định tuyệt đối của Thuật toán 2.
 
 \begin{table}[htbp]
   \centering
-  \caption{Đối chiếu kết quả tái lập PatchGuard và các phương pháp chuẩn trên tập kiểm thử CIFAR-10 (10.000 ảnh).}
+  \caption{Đối chiếu kết quả tái lập PatchGuard và các đối chứng trên tập kiểm thử CIFAR-10 (10.000 ảnh).}
   \label{tab:reproduce}
   \begin{threeparttable}
   \small
@@ -275,22 +258,25 @@ Bảng~\ref{tab:reproduce} tổng hợp kết quả tái lập của nhóm trên
     \bottomrule
   \end{tabular}
   \begin{tablenotes}\footnotesize
-    \item[a] Chạy lặp trên 3 hạt giống ngẫu nhiên $\{42, 123, 456\}$ (thời gian trung bình $597{,}5 \pm 3{,}3$ giây), độ lệch chuẩn bằng $0{,}00\%$.
-    \item[b] Kho Google Drive công khai chỉ cung cấp trọng số \texttt{bagnet17\_192\_cifar.pth} đã qua \textit{provable adversarial training} thay vì bản huấn luyện thông thường như Bảng 4 gốc.
+    \item[a] Lặp 3 hạt giống $\{42, 123, 456\}$ (thời gian trung bình $597{,}5 \pm 3{,}3$ s), độ lệch chuẩn bằng $0{,}00\%$.
+    \item[b] Trọng số công khai \texttt{bagnet17\_192\_cifar.pth} đã qua \textit{provable adversarial training} thay vì huấn luyện thường như Bảng 4 gốc.
   \end{tablenotes}
   \end{threeparttable}
 \end{table}
 
-Kết quả trong Bảng~\ref{tab:reproduce} cho thấy độ khớp rất cao với công bố gốc: toàn bộ cấu hình của \texttt{Mask-BN}, \texttt{Mask-DS}, \texttt{DS}, \texttt{ResNet-50} và \texttt{BagNet-17} đều chỉ chênh lệch tối đa 0,05 điểm phần trăm (chủ yếu do làm tròn một chữ số thập phân trong bài gốc). Qua đó, tuyên bố \textbf{C1} được khẳng định hoàn toàn: trên tập ảnh độ phân giải thấp CIFAR-10, \texttt{Mask-DS} vượt trội \texttt{Mask-BN} ở cả Clean Accuracy (84,71\% so với 84,50\% tại patch 0,4\%; 84,59\% so với 83,86\% tại patch 2,4\%) lẫn PRA (69,15\% so với 63,81\%; 57,71\% so với 47,32\%). Độ lệch chuẩn bằng $0{,}00\%$ qua ba hạt giống ngẫu nhiên cũng xác nhận tính tất định tuyệt đối của Thuật toán 2.
+\begin{figure}[htbp]
+  \centering
+  \includeprojfig{fig1_reproduce_original_vs_reproduced.png}{0.98\linewidth}
+  \caption{So sánh trực quan kết quả công bố gốc và kết quả tái lập của Nhóm 6 trên CIFAR-10 tại hai mức miếng dán 0,4\% và 2,4\%.}
+  \label{fig:reproduce}
+\end{figure}
 
 \subsection{Phân tích sai khác ở CBN và đánh đổi trường thu nhận}
 \label{sec:discrepancy}
 
-\paragraph{Lý giải sai khác ở phương pháp đối chứng \texttt{CBN}.}
-Khi chạy \texttt{CBN} trên trọng số công khai \texttt{bagnet17\_192\_cifar.pth}, nhóm ghi nhận PRA đạt 53,79\% (patch 0,4\%) và 19,82\% (patch 2,4\%), cao hơn bài gốc lần lượt +9,59 và +10,52 điểm phần trăm, trong khi Clean Accuracy giảm khoảng 1,3 điểm phần trăm. Đối chiếu Mục 6.1 của \citet{xiang2021patchguard} cho thấy bài gốc đánh giá \texttt{CBN} trên BagNet huấn luyện thông thường, còn bộ trọng số duy nhất được công bố trên Google Drive là bản đã qua \textit{provable adversarial training} (thể hiện rõ qua \texttt{Mask-BN} đạt đúng 47,32\% PRA khớp Bảng 14). Phát hiện này không làm yếu mà ngược lại càng củng cố tuyên bố \textbf{C2}: ngay cả khi \texttt{CBN} được hưởng lợi từ cùng bộ trọng số huấn luyện đối kháng mạnh hơn, hiệu năng của nó (19,82\%) vẫn thua xa \texttt{Mask-BN} (47,32\%), khẳng định trực tiếp ưu thế nội tại của cơ chế phát hiện và che mặt nạ so với cắt xén \textit{tanh}.
+Ở đối chứng \texttt{CBN}, PRA tái lập đạt 53,79\% (patch 0,4\%) và 19,82\% (patch 2,4\%), cao hơn bài gốc lần lượt +9,59 và +10,52 điểm phần trăm, trong khi Clean Accuracy thấp hơn khoảng 1,3 điểm phần trăm. Đối chiếu Mục 6.1 của \citet{xiang2021patchguard} cho biết Bảng 4 gốc chạy \texttt{CBN} trên BagNet huấn luyện thường, còn bản duy nhất tác giả phát hành trên Drive là trọng số đã qua \textit{provable adversarial training} (khớp đúng mức 47,32\% PRA của \texttt{Mask-BN} ở Bảng 14). Dù dùng chung trọng số mạnh hơn này, \texttt{CBN} (19,82\%) vẫn thua rất xa \texttt{Mask-BN} (47,32\%), khẳng định trực tiếp rằng ưu thế của PatchGuard đến từ bản thân cơ chế phát hiện và che mặt nạ.
 
-\paragraph{Đánh đổi trường thu nhận (\texttt{BagNet-9/17/33}).}
-Bảng~\ref{tab:rf} cho thấy quy luật đánh đổi rõ rệt khi thay đổi kích thước trường thu nhận ở mức patch 2,4\% ($p = 30$): thu hẹp trường thu nhận từ $33 \times 33$ xuống $9 \times 9$ làm giảm kích thước cửa sổ $w$ từ 8 xuống 5 và nâng PRA thêm +8,91 điểm phần trăm (42,75\% lên 51,66\%), song đánh đổi bằng mức sụt giảm mạnh của Clean Accuracy có phòng thủ từ 88,99\% xuống còn 75,56\% ($-13{,}43$ điểm phần trăm).
+Với khảo sát bổ sung kích thước trường thu nhận ở patch 2,4\% (Bảng~\ref{tab:rf}), việc thu hẹp trường thu nhận từ $33 \times 33$ xuống $9 \times 9$ kéo cửa sổ $w$ giảm từ 8 xuống 5 và đẩy PRA tăng thêm +8,91 điểm phần trăm (42,75\% lên 51,66\%), nhưng phải đánh đổi tới $-13{,}43$ điểm phần trăm Clean Accuracy có phòng thủ (88,99\% xuống 75,56\%).
 
 \begin{table}[htbp]
   \centering
@@ -308,37 +294,109 @@ Bảng~\ref{tab:rf} cho thấy quy luật đánh đổi rõ rệt khi thay đổ
   \end{tabular}
 \end{table}
 
-Một quan sát đáng chú ý khác trong quá trình tái lập là thời gian đánh giá toàn bộ 10.000 ảnh của \texttt{Mask-DS} chỉ khoảng 149--151 giây, nhanh gấp gần 4 lần \texttt{Mask-BN} (547--601 giây) — ngược lại với nhận định trên ImageNette $224 \times 224$ trong Bảng 13 của bài gốc. Nguyên nhân là trên CIFAR-10, \texttt{Mask-BN} phải phóng ảnh lên $192 \times 192$ và duyệt 289 cửa sổ 2 chiều trên CPU trong Thuật toán 2, tạo ra nút thắt cổ chai CPU rõ rệt.
-
 \subsection{Kết quả Thực nghiệm Mở rộng (E1--E3) và Minh họa Trực quan}
 \label{sec:extension}
 
-\textit{(Ghi chú cho nhóm khi hoàn thiện bản nộp cuối cùng trên Overleaf: TV3 cập nhật bảng số liệu thực tế từ \texttt{logs/extension/} và bỏ dấu \texttt{\%} để chèn các biểu đồ 300 DPI từ \texttt{report/figures/} cũng như hình \texttt{demo\_summary\_3samples.png} trích xuất từ \texttt{notebooks/05\_demo\_patchguard.ipynb}.)}
+\paragraph{E1 — Giới hạn chịu đựng khi tăng diện tích miếng dán (0,4\% $\to$ 25,0\%).}
+Bảng~\ref{tab:e1} và Hình~\ref{fig:e1} cho thấy \texttt{Mask-DS} duy trì ưu thế vượt trội so với \texttt{Mask-BN} trên toàn dải từ 0,4\% đến 9,8\%: tại mức patch chiếm 9,8\% ảnh, \texttt{Mask-DS} vẫn bảo chứng được \textbf{27,96\%} PRA (gấp hơn 3 lần mức \textbf{8,86\%} của \texttt{Mask-BN}) trong khi Clean Accuracy hầu như không đổi (84,22\%). Tuy nhiên, khi miếng dán đạt \textbf{25,0\% diện tích ảnh}, số dải bị nhiễm của \texttt{Mask-DS} lên tới 19/32 dải ($>50\%$) và vùng nhiễm của \texttt{Mask-BN} chiếm $14 \times 14$ ô trên lưới $22 \times 22$ ($\approx 40{,}5\%$), khiến cả hai phương pháp đều chạm ngưỡng gãy chứng minh (PRA giảm về \textbf{0,00\%} và \textbf{0,18\%}), xác nhận đúng giả thuyết mở rộng trên ảnh nhỏ $32 \times 32$.
 
-\begin{itemize}
-  \item \textbf{E1 (Kiểm tra giới hạn kích thước patch $> 2{,}4\%$):} So sánh tốc độ suy giảm Clean Accuracy và PRA của \texttt{Mask-DS} và \texttt{Mask-BN-17} tại các ngưỡng patch $0{,}4\% \to 2{,}4\% \to 4{,}8\% \to 9{,}8\% \to 25{,}0\%$.
-  \item \textbf{E2 (Mặt nạ quá thận trọng theo Bổ đề 2):} Định lượng mức hao hụt khi sử dụng cửa sổ mặt nạ $v \in \{6, 8\}$ để bảo vệ các miếng dán nhỏ hơn $w \in \{4, 6\}$ trên \texttt{Mask-BN-17}.
-  \item \textbf{E3 (Độ trễ suy luận thực tế trên GPU Tesla T4):} Báo cáo trung bình $\pm$ độ lệch chuẩn (ms/ảnh) qua 3 lượt $\times$ 500 ảnh cho 5 mô hình, tách bạch chi phí suy luận thực tế (Thuật toán 1) với chi phí chứng nhận ngoại tuyến (Thuật toán 2).
-  \item \textbf{Minh họa trực quan cơ chế phòng thủ (\texttt{05\_demo\_patchguard.ipynb}):} Trên 3 ảnh CIFAR-10 thuộc 3 lớp khác nhau đã qua chứng nhận Thuật toán 2 (\texttt{Case 2}), miếng dán đối kháng PGD kích thước $30 \times 30$ (2,4\%) đánh lừa thành công cả \texttt{ResNet-50} lẫn \texttt{BagNet-17} không phòng thủ, nhưng bản đồ logit cục bộ $22 \times 22$ cho thấy cụm nhiễu bị cô lập hoàn toàn và bị bước \texttt{DETECT} khoanh đúng cửa sổ $6 \times 6$ để xóa về 0, giúp \texttt{Mask-BN} khôi phục nhãn đúng 100\% phù hợp với Định lý 1.
-\end{itemize}
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả mở rộng E1: Ảnh hưởng của kích thước miếng dán từ 0,4\% đến 25,0\% trên CIFAR-10 (10.000 ảnh).}
+  \label{tab:e1}
+  \small
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    \textbf{Phương pháp} & \textbf{Cỡ patch} & \textbf{Pixel (Cửa sổ $w$)} & \textbf{Nhóm} & \textbf{Clean (\%)} & \textbf{PRA (\%)} & \textbf{Thời gian (s)} \\
+    \midrule
+    \texttt{Mask-BN} (BagNet-17) & 0,4\%  & $12\times 12$ ($w=4$)  & Đối chứng & 84,50 & 63,81 & 547,4 \\
+    \texttt{Mask-BN} (BagNet-17) & 2,4\%  & $30\times 30$ ($w=6$)  & Đối chứng & 83,86 & 47,32 & 597,5 \\
+    \texttt{Mask-BN} (BagNet-17) & 4,8\%  & $42\times 42$ ($w=8$)  & Mở rộng   & 83,35 & 26,75 & 501,8 \\
+    \texttt{Mask-BN} (BagNet-17) & 9,8\%  & $60\times 60$ ($w=10$) & Mở rộng   & 81,81 & 8,86  & 248,7 \\
+    \texttt{Mask-BN} (BagNet-17) & 25,0\% & $96\times 96$ ($w=14$) & Mở rộng   & 76,20 & 0,18  & 129,4 \\
+    \midrule
+    \texttt{Mask-DS} (DS-4)      & 0,4\%  & $2\times 2$ ($w=5$)    & Đối chứng & 84,71 & \textbf{69,15} & 148,7 \\
+    \texttt{Mask-DS} (DS-4)      & 2,4\%  & $5\times 5$ ($w=8$)    & Đối chứng & 84,59 & \textbf{57,71} & 151,0 \\
+    \texttt{Mask-DS} (DS-4)      & 4,8\%  & $7\times 7$ ($w=10$)   & Mở rộng   & 84,65 & \textbf{47,58} & 148,0 \\
+    \texttt{Mask-DS} (DS-4)      & 9,8\%  & $10\times 10$ ($w=13$) & Mở rộng   & 84,22 & \textbf{27,96} & 140,4 \\
+    \texttt{Mask-DS} (DS-4)      & 25,0\% & $16\times 16$ ($w=19$) & Mở rộng   & 84,10 & 0,00  & 132,9 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
-% --- KHỐI MẪU CHÈN HÌNH KHI ĐÃ UPLOAD LÊN OVERLEAF ---
-% \begin{figure}[htbp]
-%   \centering
-%   \includegraphics[width=0.95\linewidth]{figures/demo_summary_3samples.png}
-%   \caption{Minh họa trực quan cơ chế phát hiện và che mặt nạ của PatchGuard (\texttt{Mask-BN}) trên 3 ảnh CIFAR-10 dưới miếng dán đối kháng PGD $30 \times 30$ (2,4\%).}
-%   \label{fig:demo}
-% \end{figure}
+\begin{figure}[htbp]
+  \centering
+  \includeprojfig{fig2_e1_patch_stress_and_rf_tradeoff.png}{0.98\linewidth}
+  \caption{Đường cong suy giảm hiệu năng khi tăng diện tích miếng dán đến 25\% (E1) và đánh đổi trường thu nhận (\texttt{BagNet-9/17/33}).}
+  \label{fig:e1}
+\end{figure}
 
-% ==============================================================================
+\paragraph{E2 — Tác động của mặt nạ bảo vệ quá thận trọng (Bổ đề 2).}
+Kết quả ở Bảng~\ref{tab:e2} và Hình~\ref{fig:e2} cho thấy bản cài đặt vá lỗi của nhóm khớp chính xác ở mốc đối chứng $v=6 \times 6$ (83,86\% / 47,32\%) và khớp sát mốc $8 \times 8$ trong phụ lục kỹ thuật của tác giả (83,35\% / 41,67\% so với 83,3\% / 41,7\%). Khi tăng kích thước mặt nạ lên $10 \times 10 \to 14 \times 14$ trên ảnh nhỏ CIFAR-10, Clean Accuracy giảm $-7{,}66$ điểm phần trăm (còn 76,20\%) và PRA tụt $-29{,}45$ điểm phần trăm (còn 17,87\%) — nhạy hơn rõ rệt so với mức sụt nhẹ trên ImageNette. Dù vậy, phân tích chặt theo Bổ đề 2 (17,87\% khi patch thật chỉ 2,4\%) vẫn cho bảo chứng cao gấp gần 100 lần so với mức cận thô 0,18\% khi giả định patch 25\% ở E1.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả mở rộng E2: Đánh đổi khi dùng mặt nạ quá thận trọng ($v \ge w$) trên \texttt{Mask-BN-17} (patch thật 2,4\%, $w=6$).}
+  \label{tab:e2}
+  \small
+  \begin{tabular}{@{}ccccccc@{}}
+    \toprule
+    \textbf{Mặt nạ $v \times v$} & \textbf{Patch giả định} & \textbf{Clean (\%)} & \textbf{$\Delta$ Clean} & \textbf{PRA (\%)} & \textbf{$\Delta$ PRA} & \textbf{Thời gian (s)} \\
+    \midrule
+    $6 \times 6$ (đối chứng) & 2,4\%  & \textbf{83,86} & 0,00    & \textbf{47,32} & 0,00     & 651,0 \\
+    $8 \times 8$             & ~4,8\% & 83,35          & $-0{,}51$ & 41,67          & $-5{,}65$  & 561,0 \\
+    $10 \times 10$           & ~9,8\% & 81,81          & $-2{,}05$ & 34,46          & $-12{,}86$ & 503,4 \\
+    $12 \times 12$           & ~15,6\%& 79,49          & $-4{,}37$ & 26,25          & $-21{,}07$ & 408,2 \\
+    $14 \times 14$           & 25,0\% & 76,20          & $-7{,}66$ & 17,87          & $-29{,}45$ & 313,5 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includeprojfig{fig3_e2_overconservative_mask.png}{0.82\linewidth}
+  \caption{Suy giảm Clean Accuracy và PRA của \texttt{Mask-BN-17} khi mở rộng cửa sổ mặt nạ từ $6 \times 6$ lên $14 \times 14$ (E2).}
+  \label{fig:e2}
+\end{figure}
+
+\paragraph{E3 — Phân rã độ trễ suy luận và giải mã nghịch lý tốc độ.}
+Trong quá trình tái lập (Thuật toán 2), \texttt{Mask-DS} chỉ mất $\approx 151$ giây cho 10.000 ảnh trong khi \texttt{Mask-BN} tốn $\approx 597$ giây. Tuy nhiên, kết quả đo độ trễ suy luận thực tế (Thuật toán 1, \texttt{batch\_size = 1}) ở Bảng~\ref{tab:e3} và Hình~\ref{fig:e3} lại cho bức tranh hoàn toàn đảo ngược: \texttt{Mask-BN-17} chỉ mất \textbf{11,26 $\pm$ 0,38 ms/ảnh} (gồm 9,44 ms GPU forward và 1,82 ms CPU masking — chỉ tăng 1,53 ms so với \texttt{BagNet-17} gốc), \textbf{nhanh gấp 9,1 lần} so với \texttt{Mask-DS} (\textbf{102,10 $\pm$ 1,51 ms/ảnh}) vốn phải chạy mạng ResNet-18 qua 32 dải pixel trên GPU. Nguyên nhân của sự trái ngược này là do ở bước chứng nhận ngoại tuyến (Thuật toán 2), \texttt{Mask-BN} phải duyệt vét cạn các cặp cửa sổ chồng lấp trên lưới 2 chiều $22 \times 22$ bằng CPU, còn \texttt{Mask-DS} chỉ duyệt trục 1 chiều 32 dải. Phát hiện này có ý nghĩa thiết thực khi chọn mô hình triển khai: cần tốc độ thời gian thực chọn \texttt{Mask-BN}, còn ưu tiên PRA cao nhất trên ảnh nhỏ và chấp nhận độ trễ $\approx 100$ ms chọn \texttt{Mask-DS}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả mở rộng E3: Độ trễ suy luận đơn ảnh (200 ảnh CIFAR-10 $\times$ 3 seeds trên NVIDIA Tesla T4).}
+  \label{tab:e3}
+  \small
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    \textbf{Mô hình / Cơ chế} & \textbf{Đầu vào} & \textbf{GPU (ms)} & \textbf{CPU Mask (ms)} & \textbf{Tổng (ms/ảnh)} & \textbf{Tỷ trọng CPU} \\
+    \midrule
+    \texttt{ResNet-50} (gốc)       & $192\times 192$ & 8,67 $\pm$ 1,58  & 0,00 $\pm$ 0,00 & \textbf{8,67 $\pm$ 1,58}   & 0,00\%  \\
+    \texttt{BagNet-17} (gốc)       & $192\times 192$ & 9,73 $\pm$ 0,03  & 0,00 $\pm$ 0,00 & \textbf{9,73 $\pm$ 0,03}   & 0,00\%  \\
+    \texttt{Mask-BN-17} (Alg. 1)   & $192\times 192$ & 9,44 $\pm$ 0,24  & 1,82 $\pm$ 0,14 & \textbf{11,26 $\pm$ 0,38}  & 16,18\% \\
+    \texttt{DS-4-ResNet-18}        & $32\times 32$   & 102,86 $\pm$ 3,33 & 0,16 $\pm$ 0,01 & 103,02 $\pm$ 3,34          & 0,15\%  \\
+    \texttt{Mask-DS} (Alg. 1)      & $32\times 32$   & 101,62 $\pm$ 1,49 & 0,48 $\pm$ 0,02 & \textbf{102,10 $\pm$ 1,51} & 0,47\%  \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includeprojfig{fig4_e3_inference_latency.png}{0.86\linewidth}
+  \caption{Phân rã độ trễ suy luận trung bình mỗi ảnh (GPU Forward và CPU Masking) giữa 5 mô hình trên Tesla T4 (E3).}
+  \label{fig:e3}
+\end{figure}
+
+\paragraph{Minh họa trực quan toàn quy trình (\texttt{05\_demo\_patchguard.ipynb}).}
+Nhằm kiểm chứng trực quan lý thuyết trong thực tế, notebook demo chọn 3 ảnh CIFAR-10 thuộc 3 lớp khác nhau đạt trạng thái \texttt{Case 2} theo Thuật toán 2 và tạo miếng dán PGD $30 \times 30$ (2,4\%) đánh lừa đồng thời cả \texttt{ResNet-50} lẫn \texttt{BagNet-17} không phòng thủ. Trên bản đồ logit cục bộ $22 \times 22$, cụm nhiễu độc hại bị cô lập rõ rệt và bị bước \texttt{DETECT} khoanh trúng cửa sổ $6 \times 6$ để xóa về $0$, giúp \texttt{Mask-BN} giữ đúng nhãn 3/3 ảnh đúng như Định lý 1. Ngoài ra, notebook cũng minh họa trực tiếp hiệu ứng sụp đổ chứng minh khi mở rộng cỡ patch (E1), cửa sổ mặt nạ phình to $6 \times 6 \to 14 \times 14$ (E2) và phép đo nóng độ trễ giữa \texttt{Mask-BN} với \texttt{Mask-DS} (E3).
+
 \section{Kết luận}
 \label{sec:conclusion}
 
-Nghiên cứu đã tái lập thành công các thực nghiệm trọng tâm của PatchGuard trên tập dữ liệu CIFAR-10 trong môi trường PyTorch hiện đại. Các số liệu trên 10.000 ảnh kiểm thử xác nhận chính xác tuyên bố C1 và C2 với sai lệch không quá 0,05 điểm phần trăm ở \texttt{Mask-BN}, \texttt{Mask-DS} và \texttt{DS}, đồng thời giải thích thỏa đáng bằng bằng chứng thực nghiệm nguyên nhân tăng PRA ở \texttt{CBN} do bộ trọng số công khai đã qua huấn luyện đối kháng chứng minh được. Bên cạnh đó, khảo sát ba biến thể \texttt{BagNet-9/17/33} cùng hệ thống thí nghiệm mở rộng E1--E3 và demo trực quan làm rõ sự đánh đổi bắt buộc giữa độ chính xác sạch, độ bền vững chứng minh được và chi phí suy luận theo độ phân giải ảnh.
+Nghiên cứu đã tái lập đầy đủ và chính xác các thực nghiệm trọng tâm của PatchGuard trên tập CIFAR-10 trong môi trường PyTorch 2.14 / CUDA 13.0. Kết quả trên 10.000 ảnh kiểm thử xác nhận tuyên bố C1 và C2 với sai số không quá 0,05 điểm phần trăm ở \texttt{Mask-BN}, \texttt{Mask-DS}, \texttt{DS} và hai mô hình gốc, đồng thời chứng minh bằng dữ liệu thực tế nguyên nhân tăng PRA ở \texttt{CBN} bắt nguồn từ bộ trọng số công khai đã qua huấn luyện đối kháng chứng minh được.
 
-Từ góc độ quản trị và triển khai an ninh cho hệ thống học máy, kết quả cho thấy phòng thủ chứng minh được như PatchGuard mang lại bảo đảm mạnh trước các cuộc tấn công miếng dán đơn cục bộ, song cần được lựa chọn kiến trúc phù hợp với kích thước ảnh (ưu tiên \texttt{Mask-DS} cho ảnh độ phân giải thấp) và kết hợp trong mô hình phòng thủ chiều sâu cùng các cơ chế phát hiện tấn công và giám sát vận hành để bù đắp giới hạn giả định về số lượng và kích thước miếng dán.
+Thông qua 26 lượt mở rộng có đối chứng trên CIFAR-10, nhóm làm rõ thêm ba bài học thực tiễn quan trọng cho việc triển khai an ninh học máy: (1) trên ảnh độ phân giải thấp $32 \times 32$, cơ chế trường thu nhận nhỏ vẫn gặp điểm gãy chứng minh khi miếng dán chạm ngưỡng 25\% diện tích ảnh; (2) đặt mặt nạ bảo vệ quá thận trọng trên ảnh nhỏ gây sụt giảm PRA mạnh hơn đáng kể so với ảnh độ phân giải cao, đòi hỏi ước lượng sát cận trên kích thước miếng dán; và (3) cần tách bạch rõ độ trễ suy luận thực tế với thời gian chứng nhận ngoại tuyến — \texttt{Mask-BN} phù hợp các ứng dụng thời gian thực ($\approx 11{,}3$ ms/ảnh), còn \texttt{Mask-DS} thích hợp khi ưu tiên độ bền vững chứng minh tối đa trên ảnh nhỏ. Trong thực tế vận hành, PatchGuard nên được tích hợp như một lớp trong kiến trúc phòng thủ chiều sâu kết hợp phát hiện cảnh báo tấn công và giám sát vật lý.
 
-% ==============================================================================
 \bibliographystyle{apalike}
 \bibliography{references}
 
