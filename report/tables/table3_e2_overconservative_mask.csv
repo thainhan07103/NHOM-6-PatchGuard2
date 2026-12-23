@@ -1,0 +1,6 @@
+method,model,patch_size_pct,mask_size,clean_acc,delta_clean_vs_m6,provable_acc,delta_pra_vs_m6,runtime_sec
+mask_bn_overmask,bagnet17,2.4,6,83.86,0.0,47.32,0.0,650.96
+mask_bn_overmask,bagnet17,2.4,8,83.35,-0.51,41.67,-5.65,560.99
+mask_bn_overmask,bagnet17,2.4,10,81.81,-2.05,34.46,-12.86,503.41
+mask_bn_overmask,bagnet17,2.4,12,79.49,-4.37,26.25,-21.07,408.2
+mask_bn_overmask,bagnet17,2.4,14,76.2,-7.66,17.87,-29.45,313.51
