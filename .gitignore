@@ -23,10 +23,15 @@ desktop.ini
 data/
 datasets/
 checkpoints/
+demo/checkpoints/
 PatchGuard/
+demo/PatchGuard/
 *.pth
+**/*.pth
 *.pt
+**/*.pt
 *.ckpt
+**/*.ckpt
 *.h5
 *.onnx
 *.bin

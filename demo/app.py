@@ -25,14 +25,17 @@ import streamlit as st
 from PIL import Image
 
 from patchguard_engine import (
+    BAGNET_RF_MAP,
     CIFAR10_CLASSES,
     FEAT_H,
     FEAT_W,
     IMG_SIZE,
     PATCH_PRESETS,
     apply_patch_to_image,
+    calc_bagnet_window,
     generate_adversarial_patch_pgd_real,
     list_custom_samples,
+    run_extension_suite_on_image,
     run_real_pytorch_inference,
     try_load_pytorch_models,
 )
@@ -97,6 +100,17 @@ st.markdown(
         display: inline-block; padding: 0.18rem 0.55rem; border-radius: 999px;
         background: #fef9c3; color: #854d0e; font-weight: 700; font-size: 0.82rem;
     }
+    .kpi-strip {
+        border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.55rem 0.75rem;
+        background: #f8fafc; margin-bottom: 0.65rem;
+    }
+    .kpi-title { font-size: 0.80rem; font-weight: 700; color: #334155; margin-bottom: 0.12rem; }
+    .kpi-val { font-size: 0.88rem; font-weight: 700; color: #0f172a; }
+    button[data-baseweb="tab"] {
+        font-size: 1.02rem !important;
+        font-weight: 700 !important;
+        padding: 0.55rem 1.05rem !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -114,6 +128,16 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+k1, k2, k3, k4 = st.columns(4)
+with k1:
+    st.markdown("<div class='kpi-strip'><div class='kpi-title'>📌 Tái lập bài báo gốc</div><div class='kpi-val'>Mask-BN: 47,32% · Mask-DS: 57,71%</div></div>", unsafe_allow_html=True)
+with k2:
+    st.markdown("<div class='kpi-strip'><div class='kpi-title'>📏 Thử nghiệm 1: Tăng cỡ miếng dán</div><div class='kpi-val'>0,4% → 25% (mất tác dụng ở 25%)</div></div>", unsafe_allow_html=True)
+with k3:
+    st.markdown("<div class='kpi-strip'><div class='kpi-title'>🎭 Thử nghiệm 2: Mặt nạ che quá lớn</div><div class='kpi-val'>Khung che 6×6 → 14×14 (PRA -29,45%)</div></div>", unsafe_allow_html=True)
+with k4:
+    st.markdown("<div class='kpi-strip'><div class='kpi-title'>⏱️ Thử nghiệm 3: Tốc độ xử lý</div><div class='kpi-val'>Mask-BN 11,26 ms (nhanh gấp 9,1× Mask-DS)</div></div>", unsafe_allow_html=True)
 
 
 @st.cache_resource(show_spinner="Đang nạp BagNet-17 & ResNet-50 từ demo/checkpoints/...")
@@ -138,10 +162,11 @@ def _find_figure_by_prefix(prefix: str) -> Optional[str]:
     return matches[0] if matches else None
 
 
-tab_demo, tab_results = st.tabs(
+tab_demo, tab_ext, tab_results = st.tabs(
     [
-        "🛡️ Demo Trực tiếp (Tấn công & PatchGuard Bắt)",
-        "📊 Kết quả Thực nghiệm Nhóm 6 (40 lượt)",
+        "🛡️ 1. Demo Bắt Miếng dán",
+        "🔬 2. Thử nghiệm Mở rộng (Mục 1–4)",
+        "📊 3. Bảng & Biểu đồ Kết quả (40 lượt)",
     ]
 )
 
@@ -266,6 +291,11 @@ with tab_demo:
 
         # 3. Tấn công & Mặt nạ
         st.subheader("3. Tấn công & Mặt nạ")
+        avail_bagnets = list(models_bundle.get("bagnets", {"BagNet-17": None}).keys())
+        default_bn_idx = avail_bagnets.index("BagNet-17") if "BagNet-17" in avail_bagnets else 0
+        bagnet_name = st.selectbox("Mô hình BagNet:", avail_bagnets, index=default_bn_idx)
+        window_w = calc_bagnet_window(patch_px, rf_size=BAGNET_RF_MAP[bagnet_name], stride=8)
+
         atk_mode = st.radio(
             "Kiểu tấn công:",
             [
@@ -337,9 +367,9 @@ with tab_demo:
         st.markdown(
             f"""
             - **Ảnh đang chọn:** `{sample_title}` — Nhãn thật: **`{CIFAR10_CLASSES[true_label]}`**
-            - **Miếng dán:** `{patch_px}×{patch_px}` px (`{patch_pct}%`) tại `(Y={patch_row}, X={patch_col})` → tối đa `{window_w}×{window_w}` ô trên `22×22`
+            - **Miếng dán:** `{patch_px}×{patch_px}` px (`{patch_pct}%`) tại `(Y={patch_row}, X={patch_col})` → tối đa `{window_w}×{window_w}` ô (`{bagnet_name}`)
             - **Chiến lược:** `{atk_mode}` {f'({pgd_steps} bước)' if 'PGD' in atk_mode else ''}
-            - **Phòng thủ:** `PatchGuard Mask-BN` (mặt nạ `{mask_w}×{mask_w}`, ngưỡng `T={thres:.2f}`)
+            - **Phòng thủ:** `PatchGuard Mask-BN` (`{bagnet_name}`, mặt nạ `{mask_w}×{mask_w}`, `T={thres:.2f}`)
             """
         )
 
@@ -375,6 +405,7 @@ with tab_demo:
                 target_class=target_class,
                 seed=42,
                 progress_cb=_on_step,
+                bagnet_name=bagnet_name,
             )
             prog.empty()
         else:
@@ -393,6 +424,7 @@ with tab_demo:
             patch_row=patch_row,
             patch_col=patch_col,
             patch_px=patch_px,
+            bagnet_name=bagnet_name,
         )
         res["pgd_elapsed"] = pgd_elapsed
 
@@ -629,25 +661,182 @@ with tab_demo:
                 st.dataframe(df_trace, use_container_width=True, hide_index=True)
 
 # ==============================================================================
-# TAB 2: KẾT QUẢ THỰC NGHIỆM NHÓM 6
+# TAB 2: THỬ NGHIỆM MỞ RỘNG TRỰC TIẾP TRÊN ẢNH ĐANG CHỌN
+# ==============================================================================
+with tab_ext:
+    st.subheader("🔬 Thử nghiệm Mở rộng trực tiếp trên ảnh đang chọn")
+    st.caption(
+        f"Ảnh hiện tại: `{sample_title}` · Nhãn thật: **{CIFAR10_CLASSES[true_label]}** · Thiết bị: `{models_bundle['device']}`"
+    )
+
+    ext_cache_key = (sample_title, int(true_label), float(thres))
+    re_run_ext = st.button("🔄 Chạy lại 4 thử nghiệm mở rộng", type="primary", use_container_width=True)
+
+    if re_run_ext or st.session_state.get("ext_cache_key") != ext_cache_key or "ext_run" not in st.session_state:
+        with st.spinner("Đang chạy 4 thử nghiệm mở rộng trên ảnh hiện tại..."):
+            st.session_state["ext_run"] = {
+                "sample_title": sample_title,
+                "true_label": true_label,
+                "ext": run_extension_suite_on_image(
+                    models_bundle=models_bundle,
+                    img_clean_rgb=img_clean_rgb,
+                    true_label=true_label,
+                    thres=thres,
+                    n_bench_runs=5,
+                ),
+            }
+            st.session_state["ext_cache_key"] = ext_cache_key
+
+    ext_bundle = st.session_state["ext_run"]
+    ext = ext_bundle["ext"]
+    ext_y = int(ext_bundle["true_label"])
+
+    def _fmt_case(code: Optional[int]) -> str:
+        if code is None:
+            return "Chưa có ds_cifar.pth"
+        if code == 2:
+            return "✅ Case 2 (Bền vững)"
+        if code == 1:
+            return "⚠️ Case 1 (Bị phá)"
+        return "❌ Case 0 (Sai sẵn)"
+
+    col_e1, col_e2 = st.columns(2)
+    with col_e1:
+        st.markdown("#### 1. Tăng kích thước miếng dán (0,4% → 25%)")
+        st.caption("Kiểm tra miếng dán lớn tới mức nào thì PatchGuard bị vỡ phòng thủ. (Toàn tập 10.000 ảnh: Mask-BN tụt 63,81% → 0,18%; Mask-DS tụt 69,15% → 0,00% tại 25%).")
+        e1_df = pd.DataFrame(
+            [
+                {
+                    "Cỡ Patch": f"{r['patch_pct']}% ({r['patch_px']}×{r['patch_px']})",
+                    "Cửa sổ w": f"{r['w_bn']}×{r['w_bn']}",
+                    "Mask-BN-17": _fmt_case(r["status_bn"]),
+                    "Mask-DS (32 bands)": _fmt_case(r["status_ds"]),
+                }
+                for r in ext["e1_rows"]
+            ]
+        )
+        st.dataframe(e1_df, use_container_width=True, hide_index=True)
+
+        e1_vals = [[(r["status_bn"] if r["status_bn"] is not None else 0) for r in ext["e1_rows"]]]
+        e1_lbls = ["Mask-BN-17"]
+        if ext["has_ds"]:
+            e1_vals.append([(r["status_ds"] if r["status_ds"] is not None else 0) for r in ext["e1_rows"]])
+            e1_lbls.append("Mask-DS")
+        fig_e1, ax_e1 = plt.subplots(figsize=(6.4, 2.2))
+        ax_e1.imshow(np.array(e1_vals), cmap="RdYlGn", vmin=0, vmax=2, aspect="auto")
+        ax_e1.set_xticks(range(len(ext["e1_rows"])))
+        ax_e1.set_xticklabels([f"{r['patch_pct']}%" for r in ext["e1_rows"]], fontsize=9)
+        ax_e1.set_yticks(range(len(e1_lbls)))
+        ax_e1.set_yticklabels(e1_lbls, fontsize=9.5, fontweight="bold")
+        for ri, row_v in enumerate(e1_vals):
+            for ci, val_c in enumerate(row_v):
+                txt_c = "Bền vững" if val_c == 2 else ("Bị phá" if val_c == 1 else "Sai sẵn")
+                ax_e1.text(ci, ri, txt_c, ha="center", va="center", fontsize=8.8, fontweight="bold", color="#111111")
+        ax_e1.set_title("Khả năng phòng thủ khi tăng kích thước miếng dán", fontsize=10, fontweight="bold")
+        plt.tight_layout()
+        st.pyplot(fig_e1)
+        plt.close(fig_e1)
+
+    with col_e2:
+        st.markdown("#### 2. Dùng mặt nạ che lớn hơn miếng dán thật (6×6 → 14×14)")
+        st.caption("Khi người phòng thủ đặt khung che quá rộng (patch thật chỉ 6×6), phần đặc trưng đúng của ảnh bị xóa theo. (Toàn tập 10.000 ảnh: Clean 83,86% → 76,20%; PRA 47,32% → 17,87%).")
+        e2_df = pd.DataFrame(
+            [
+                {
+                    "Mặt nạ m×m": f"{r['mask_size']}×{r['mask_size']}",
+                    "Kết quả": _fmt_case(r["status"]),
+                    "Biên độ lớp đúng": f"{r['margin']:+.1f}",
+                    "Dự đoán": CIFAR10_CLASSES[r["pred_clean"]],
+                }
+                for r in ext["e2_rows"]
+            ]
+        )
+        st.dataframe(e2_df, use_container_width=True, hide_index=True)
+
+        hm_true = np.clip(ext["clean_local_bn17"][:, :, ext_y], 0.0, np.inf)
+        fig_e2, ax_e2 = plt.subplots(figsize=(5.4, 3.3))
+        ax_e2.imshow(hm_true, cmap="viridis")
+        status_map_e2 = {r["mask_size"]: r["status"] for r in ext["e2_rows"]}
+        for m_sz, col_m, ls_m in [(6, "#00e5ff", "-"), (10, "#ffea00", "--"), (14, "#ff1744", ":")]:
+            mr, mc = ext["e2_coords"][m_sz]
+            ax_e2.add_patch(
+                patches.Rectangle(
+                    (mc - 0.5, mr - 0.5),
+                    m_sz,
+                    m_sz,
+                    lw=2.2,
+                    ec=col_m,
+                    fc="none",
+                    ls=ls_m,
+                    label=f"Khung che {m_sz}×{m_sz} (Case {status_map_e2[m_sz]})",
+                )
+            )
+        ax_e2.set_title(f"Khung che càng lớn càng xóa nhiều đặc trưng '{CIFAR10_CLASSES[ext_y]}'", fontsize=9.8, fontweight="bold")
+        ax_e2.legend(loc="lower right", fontsize=8, framealpha=0.9)
+        plt.tight_layout()
+        st.pyplot(fig_e2)
+        plt.close(fig_e2)
+
+    st.divider()
+    col_e3, col_rf = st.columns(2)
+
+    with col_e3:
+        st.markdown(f"#### 3. So sánh tốc độ xử lý 1 ảnh (`ms/ảnh` trên `{ext['device']}`)")
+        lat_dict = ext["latency"]
+        m_names = list(lat_dict.keys())
+        m_vals = list(lat_dict.values())
+        bar_cols = ["#475569", "#2563eb", "#16a34a", "#dc2626"][: len(m_names)]
+        fig_e3, ax_e3 = plt.subplots(figsize=(6.0, 3.3))
+        bars = ax_e3.bar(m_names, m_vals, color=bar_cols, width=0.55)
+        for b, v in zip(bars, m_vals):
+            ax_e3.text(b.get_x() + b.get_width() / 2, v + max(m_vals) * 0.02, f"{v:.2f} ms", ha="center", va="bottom", fontsize=9, fontweight="bold")
+        ax_e3.set_ylabel("ms / ảnh")
+        ax_e3.set_ylim(0, max(m_vals) * 1.2)
+        ax_e3.grid(axis="y", linestyle=":", alpha=0.5)
+        plt.tight_layout()
+        st.pyplot(fig_e3)
+        plt.close(fig_e3)
+        st.caption("Đo trực tiếp thời gian xử lý 1 ảnh trên máy hiện tại. (Trên Colab Tesla T4 chuẩn: Mask-BN chỉ mất **11,26 ms/ảnh**, nhanh gấp ~9,1× so với Mask-DS **102,10 ms/ảnh**).")
+
+    with col_rf:
+        st.markdown("#### 4. So sánh cỡ vùng nhìn (`BagNet-9` / `BagNet-17` / `BagNet-33`)")
+        st.caption("Vùng nhìn (Receptive Field) càng nhỏ thì chống miếng dán càng tốt, nhưng độ chính xác ảnh sạch giảm. (Toàn tập 10.000 ảnh: BagNet-9 75,56%/51,66% · BagNet-17 83,86%/47,32% · BagNet-33 88,99%/42,75%).")
+        rf_df = pd.DataFrame(
+            [
+                {
+                    "Mô hình": r["model"],
+                    "Vùng nhìn": r["rf_size"],
+                    "Cửa sổ w": r["window_w"],
+                    "Dự đoán sạch": f"{r['clean_pred']} ({r['clean_conf']:.1f}%)",
+                    "Kết quả (2,4%)": _fmt_case(r["status_24pct"]),
+                }
+                for r in ext["rf_rows"]
+            ]
+        )
+        st.dataframe(rf_df, use_container_width=True, hide_index=True)
+        if len(ext["rf_rows"]) < 3:
+            st.caption("💡 Chép thêm `bagnet9_192_cifar.pth`, `bagnet33_192_cifar.pth` và `ds_cifar.pth` vào `demo/checkpoints/` để bật đủ 3 mô hình.")
+
+# ==============================================================================
+# TAB 3: KẾT QUẢ THỰC NGHIỆM NHÓM 6
 # ==============================================================================
 with tab_results:
     st.subheader("Tổng hợp 40 lượt Thực nghiệm Chính thức trên Google Colab (Tesla T4)")
     section = st.selectbox(
         "Chọn bảng & biểu đồ cần xem:",
         [
-            "1. Tái lập Gốc (Table 4 & Table 5 — CIFAR-10)",
-            "2. Mở rộng E1 — Stress Test theo cỡ Patch (0.4% → 25.0%)",
-            "3. Mở rộng E2 — Mặt nạ quá thận trọng (Lemma 2)",
-            "4. Mở rộng E3 — Độ trễ suy luận thực tế (ms/ảnh trên Tesla T4)",
+            "1. Đối chiếu bài báo gốc vs Tái lập",
+            "2. Mở rộng 1 — Tăng kích thước miếng dán (0,4% → 25%)",
+            "3. Mở rộng 2 — Dùng mặt nạ che quá lớn (6×6 → 14×14)",
+            "4. Mở rộng 3 — So sánh tốc độ xử lý (ms/ảnh trên Tesla T4)",
         ],
     )
 
     cfg_map = {
-        "1. Tái lập Gốc (Table 4 & Table 5 — CIFAR-10)": ("table1_original_vs_reproduced.csv", "fig1"),
-        "2. Mở rộng E1 — Stress Test theo cỡ Patch (0.4% → 25.0%)": ("table2_e1_patch_stress_test.csv", "fig2"),
-        "3. Mở rộng E2 — Mặt nạ quá thận trọng (Lemma 2)": ("table3_e2_overconservative_mask.csv", "fig3"),
-        "4. Mở rộng E3 — Độ trễ suy luận thực tế (ms/ảnh trên Tesla T4)": ("table4_e3_inference_latency.csv", "fig4"),
+        "1. Đối chiếu bài báo gốc vs Tái lập": ("table1_original_vs_reproduced.csv", "fig1"),
+        "2. Mở rộng 1 — Tăng kích thước miếng dán (0,4% → 25%)": ("table2_e1_patch_stress_test.csv", "fig2"),
+        "3. Mở rộng 2 — Dùng mặt nạ che quá lớn (6×6 → 14×14)": ("table3_e2_overconservative_mask.csv", "fig3"),
+        "4. Mở rộng 3 — So sánh tốc độ xử lý (ms/ảnh trên Tesla T4)": ("table4_e3_inference_latency.csv", "fig4"),
     }
 
     csv_name, fig_prefix = cfg_map[section]
