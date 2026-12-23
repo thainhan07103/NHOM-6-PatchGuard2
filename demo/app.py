@@ -1,5 +1,11 @@
 """
-Giao diện Demo Tương tác PatchGuard (Streamlit) — Nhóm 6 (CTC003).
+Giao diện Demo Trực tiếp PatchGuard (Streamlit) — Nhóm 6 (CTC003).
+
+Luồng trình chiếu trước Giảng viên:
+1. Tự động nạp BagNet-17 & ResNet-50 từ `demo/checkpoints/`.
+2. Chọn ảnh CIFAR-10 (hoặc tải ảnh bất kỳ lên).
+3. Chọn kích thước & vị trí vùng tấn công trên khung xem trước.
+4. Bấm "🚀 CHẠY TẤN CÔNG & ĐỂ PATCHGUARD BẮT" -> hiển thị rõ ràng PatchGuard BẮT ĐƯỢC hay KHÔNG.
 
 Chạy cục bộ:
     streamlit run demo/app.py
@@ -25,17 +31,23 @@ from patchguard_engine import (
     IMG_SIZE,
     PATCH_PRESETS,
     apply_patch_to_image,
-    get_builtin_samples,
+    generate_adversarial_patch_pgd_real,
     list_custom_samples,
-    provable_masking_large_mask_fixed,
     run_real_pytorch_inference,
-    simulate_bagnet_and_resnet,
     try_load_pytorch_models,
+)
+from setup_models import (
+    check_checkpoints,
+    ensure_patchguard_nets,
+    export_cifar10_samples,
 )
 
 DEMO_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(DEMO_DIR, ".."))
+DEMO_CKPT_DIR = os.path.join(DEMO_DIR, "checkpoints")
+ROOT_CKPT_DIR = os.path.join(REPO_ROOT, "checkpoints")
 SAMPLES_DIR = os.path.join(DEMO_DIR, "samples")
+DATA_DIR = os.path.join(REPO_ROOT, "data")
 TABLES_DIR = os.path.join(REPO_ROOT, "report", "tables")
 FIGURES_DIR = os.path.join(REPO_ROOT, "report", "figures")
 
@@ -49,22 +61,41 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 1.4rem; padding-bottom: 1.5rem; }
+    .block-container { padding-top: 1.1rem; padding-bottom: 1.5rem; }
     .hero-box {
         background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
         color: #f8fafc;
-        padding: 1.1rem 1.4rem;
+        padding: 0.95rem 1.3rem;
         border-radius: 12px;
-        margin-bottom: 1rem;
+        margin-bottom: 0.9rem;
         border: 1px solid #334155;
     }
-    .hero-title { font-size: 1.45rem; font-weight: 700; margin: 0 0 0.25rem 0; }
-    .hero-sub { font-size: 0.92rem; color: #cbd5e1; margin: 0; }
-    .cert-badge {
-        padding: 0.55rem 0.85rem;
-        border-radius: 8px;
-        font-weight: 600;
-        font-size: 0.92rem;
+    .hero-title { font-size: 1.38rem; font-weight: 700; margin: 0 0 0.2rem 0; }
+    .hero-sub { font-size: 0.90rem; color: #cbd5e1; margin: 0; }
+    .verdict-box {
+        padding: 1rem 1.25rem;
+        border-radius: 10px;
+        margin: 0.5rem 0 0.9rem 0;
+    }
+    .verdict-title { font-size: 1.25rem; font-weight: 800; margin: 0 0 0.25rem 0; }
+    .verdict-desc { font-size: 0.96rem; margin: 0; }
+    .model-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 0.85rem 1rem;
+        background: #ffffff;
+    }
+    .pill-ok {
+        display: inline-block; padding: 0.18rem 0.55rem; border-radius: 999px;
+        background: #dcfce7; color: #166534; font-weight: 700; font-size: 0.82rem;
+    }
+    .pill-fail {
+        display: inline-block; padding: 0.18rem 0.55rem; border-radius: 999px;
+        background: #fee2e2; color: #991b1b; font-weight: 700; font-size: 0.82rem;
+    }
+    .pill-warn {
+        display: inline-block; padding: 0.18rem 0.55rem; border-radius: 999px;
+        background: #fef9c3; color: #854d0e; font-weight: 700; font-size: 0.82rem;
     }
     </style>
     """,
@@ -74,10 +105,10 @@ st.markdown(
 st.markdown(
     """
     <div class="hero-box">
-        <div class="hero-title">🛡️ PatchGuard: Phòng thủ Chứng minh Bền vững trước Miếng dán Đối kháng (USENIX Security '21)</div>
+        <div class="hero-title">🛡️ PatchGuard Demo: Tấn công Miếng dán Đối kháng &amp; Phòng thủ Mask-BN (CIFAR-10)</div>
         <div class="hero-sub">
-            <b>Nhóm 6 — CTC003:</b> Đặng Nguyễn Thái Nhân (M5125008) · Nguyễn Thị Minh Trí (M5125026) · Hồ Khải Minh (M5125017)
-            &nbsp;|&nbsp; Bộ dữ liệu: <b>CIFAR-10 (192×192)</b> · Mô hình lõi: <b>BagNet-17 + Robust Masking</b>
+            <b>Nhóm 6 — CTC003:</b> Đặng Nguyễn Thái Nhân · Nguyễn Thị Minh Trí · Hồ Khải Minh
+            &nbsp;|&nbsp; USENIX Security '21 (BagNet-17 + Robust Masking)
         </div>
     </div>
     """,
@@ -85,30 +116,19 @@ st.markdown(
 )
 
 
-def _status_badge(label: str, is_ok: bool) -> str:
-    if is_ok:
-        return f"<span style='color:#15803d;font-weight:700;'>{label} [ĐÚNG]</span>"
-    return f"<span style='color:#b91c1c;font-weight:700;'>{label} [SAI]</span>"
+@st.cache_resource(show_spinner="Đang nạp BagNet-17 & ResNet-50 từ demo/checkpoints/...")
+def cached_load_models(repo_root: str, ckpt_dir: str):
+    ensure_patchguard_nets(repo_root)
+    return try_load_pytorch_models(os.path.join(repo_root, "PatchGuard"), ckpt_dir)
 
 
-def _cert_text(code: int) -> tuple[str, str, str]:
-    if code == 2:
-        return (
-            "Case 2: BỀN VỮNG CHỨNG MINH ĐƯỢC",
-            "#dcfce7",
-            "#166534",
-        )
-    if code == 1:
-        return (
-            "Case 1: CÓ THỂ BỊ TẤN CÔNG (Gãy chứng nhận)",
-            "#fef9c3",
-            "#854d0e",
-        )
-    return (
-        "Case 0: DỰ ĐOÁN SẠCH ĐÃ SAI",
-        "#fee2e2",
-        "#991b1b",
-    )
+@st.cache_resource(show_spinner="Đang tải / nạp tập test CIFAR-10 (10.000 ảnh)...")
+def cached_load_cifar10_testset(data_dir: str):
+    import torchvision
+
+    os.makedirs(data_dir, exist_ok=True)
+    has_local = os.path.isdir(os.path.join(data_dir, "cifar-10-batches-py"))
+    return torchvision.datasets.CIFAR10(root=data_dir, train=False, download=not has_local)
 
 
 def _find_figure_by_prefix(prefix: str) -> Optional[str]:
@@ -118,346 +138,503 @@ def _find_figure_by_prefix(prefix: str) -> Optional[str]:
     return matches[0] if matches else None
 
 
-tab_demo, tab_results, tab_theory = st.tabs(
+tab_demo, tab_results = st.tabs(
     [
-        "🛡️ Demo Tương tác Phòng thủ (Alg. 1 & 2)",
-        "📊 Kết quả Thực nghiệm Nhóm 6 (40 lượt Colab T4)",
-        "📖 Nguyên lý & Thuật toán PatchGuard",
+        "🛡️ Demo Trực tiếp (Tấn công & PatchGuard Bắt)",
+        "📊 Kết quả Thực nghiệm Nhóm 6 (40 lượt)",
     ]
 )
 
 # ==============================================================================
-# TAB 1: DEMO TƯƠNG TÁC
+# TAB 1: DEMO TRỰC TIẾP
 # ==============================================================================
 with tab_demo:
-    with st.sidebar:
-        st.header("⚙️ Bảng Điều khiển Demo")
+    found_ckpt_dir, missing_ckpts = check_checkpoints(DEMO_CKPT_DIR, ROOT_CKPT_DIR)
 
-        # 1. Chọn nguồn ảnh
-        st.subheader("1. Ảnh đầu vào (192×192)")
-        all_samples = get_builtin_samples() + list_custom_samples(SAMPLES_DIR)
+    if found_ckpt_dir is None:
+        st.error(
+            f"Chưa tìm thấy đủ file trọng số (`{', '.join(missing_ckpts)}`) trong `demo/checkpoints/`.\n\n"
+            f"Vui lòng chép thư mục `checkpoints` từ Drive vào: **`{DEMO_CKPT_DIR}`** rồi bấm tải lại."
+        )
+        if st.button("🔄 Kiểm tra lại demo/checkpoints/"):
+            cached_load_models.clear()
+            st.rerun()
+        st.stop()
+
+    ok_torch, msg_torch, models_bundle = cached_load_models(REPO_ROOT, found_ckpt_dir)
+    if not ok_torch or models_bundle is None:
+        st.error(f"Không thể nạp model PyTorch: {msg_torch}")
+        st.stop()
+
+    has_gpu = str(models_bundle["device"]).startswith("cuda")
+
+    # Tự động xuất 10 ảnh CIFAR-10 test thật vào demo/samples/ nếu thư mục đang trống
+    custom_samples = list_custom_samples(SAMPLES_DIR)
+    if not custom_samples:
+        with st.spinner("Lần đầu chạy: đang tải & xuất 10 ảnh CIFAR-10 test thật (đạt chuẩn Case 2) vào demo/samples/..."):
+            ok_exp, msg_exp = export_cifar10_samples(DATA_DIR, SAMPLES_DIR, models_bundle=models_bundle)
+        if ok_exp:
+            custom_samples = list_custom_samples(SAMPLES_DIR)
+        else:
+            st.error(f"Không thể xuất ảnh CIFAR-10 thật: {msg_exp}")
+            st.stop()
+
+    # --------------------------------------------------------------------------
+    # SIDEBAR GỌN NHẸ (3 NHÓM)
+    # --------------------------------------------------------------------------
+    with st.sidebar:
+        st.header("⚙️ Điều khiển Demo")
+
+        # 1. Ảnh đầu vào (100% ảnh CIFAR-10 thật hoặc upload)
+        st.subheader("1. Ảnh đầu vào (CIFAR-10 thật)")
         source_mode = st.radio(
             "Nguồn ảnh:",
-            ["Ảnh mẫu có sẵn", "Tải ảnh lên (Upload)"],
-            horizontal=True,
+            ["10 ảnh CIFAR-10 mẫu", "Chọn theo chỉ số (0–9999)", "Tải ảnh lên"],
         )
 
-        if source_mode == "Ảnh mẫu có sẵn":
-            sample_names = [s["name"] for s in all_samples]
+        if source_mode == "10 ảnh CIFAR-10 mẫu":
+            sample_names = [s["name"].replace("File mẫu: ", "") for s in custom_samples]
             chosen_idx = st.selectbox(
-                "Chọn ảnh mẫu:",
+                "Chọn ảnh CIFAR-10:",
                 range(len(sample_names)),
                 format_func=lambda idx: sample_names[idx],
             )
-            chosen_sample = all_samples[chosen_idx]
-            img_clean_rgb = chosen_sample["image"]
-            default_label = int(chosen_sample["label"])
+            chosen = custom_samples[chosen_idx]
+            img_clean_rgb = chosen["image"]
+            default_label = int(chosen["label"])
+            sample_title = sample_names[chosen_idx]
+        elif source_mode == "Chọn theo chỉ số (0–9999)":
+            testset_c10 = cached_load_cifar10_testset(DATA_DIR)
+            test_idx = st.number_input("Chỉ số ảnh CIFAR-10 test:", min_value=0, max_value=len(testset_c10) - 1, value=1, step=1)
+            pil_c10, real_lbl = testset_c10[int(test_idx)]
+            img_clean_rgb = np.asarray(pil_c10.resize((IMG_SIZE, IMG_SIZE), Image.Resampling.BICUBIC), dtype=np.uint8)
+            default_label = int(real_lbl)
+            sample_title = f"CIFAR-10 test[{int(test_idx)}]"
         else:
-            uploaded = st.file_uploader(
-                "Chọn file ảnh (.png, .jpg, .jpeg):",
-                type=["png", "jpg", "jpeg", "bmp", "webp"],
-            )
+            uploaded = st.file_uploader("Upload ảnh (.png, .jpg):", type=["png", "jpg", "jpeg", "bmp", "webp"])
+            st.caption("Lưu ý: model được huấn luyện trên 10 lớp CIFAR-10.")
             if uploaded is not None:
-                pil_up = Image.open(uploaded).convert("RGB").resize(
-                    (IMG_SIZE, IMG_SIZE), Image.Resampling.BICUBIC
-                )
+                pil_up = Image.open(uploaded).convert("RGB").resize((IMG_SIZE, IMG_SIZE), Image.Resampling.BICUBIC)
                 img_clean_rgb = np.asarray(pil_up, dtype=np.uint8)
                 default_label = 0
+                sample_title = uploaded.name
             else:
-                st.info("Chưa tải ảnh lên — đang tạm dùng Mẫu #1 (ship).")
-                img_clean_rgb = all_samples[0]["image"]
-                default_label = int(all_samples[0]["label"])
+                img_clean_rgb = custom_samples[0]["image"]
+                default_label = int(custom_samples[0]["label"])
+                sample_title = custom_samples[0]["name"].replace("File mẫu: ", "")
 
         true_label = st.selectbox(
-            "Nhãn thật (Ground Truth CIFAR-10):",
+            "Nhãn thật (CIFAR-10):",
             range(len(CIFAR10_CLASSES)),
             index=default_label,
             format_func=lambda i: f"{i} — {CIFAR10_CLASSES[i]}",
         )
 
         st.divider()
-        st.subheader("2. Cấu hình Miếng dán Đối kháng")
 
+        # 2. Vùng tấn công
+        st.subheader("2. Vùng tấn công (Patch)")
         patch_pct = st.select_slider(
-            "Cỡ miếng dán (% diện tích ảnh):",
+            "Cỡ miếng dán:",
             options=[0.4, 2.4, 4.8, 9.8, 25.0],
             value=2.4,
-            format_func=lambda p: f"{p}% ({PATCH_PRESETS[p][0]}×{PATCH_PRESETS[p][0]} px → w={PATCH_PRESETS[p][1]})",
+            format_func=lambda p: f"{p}% ({PATCH_PRESETS[p][0]}×{PATCH_PRESETS[p][0]} px · w={PATCH_PRESETS[p][1]})",
         )
         patch_px, window_w = PATCH_PRESETS[patch_pct]
         max_pos = IMG_SIZE - patch_px
 
-        col_pos1, col_pos2 = st.columns(2)
-        with col_pos1:
-            patch_row = st.slider("Vị trí Hàng (Y):", 0, max_pos, min(80, max_pos), step=4)
-        with col_pos2:
-            patch_col = st.slider("Vị trí Cột (X):", 0, max_pos, min(80, max_pos), step=4)
-
-        pattern_map = {
-            "Nhiễu PGD (Adversarial Noise)": "adversarial",
-            "Bàn cờ tương phản (Checkerboard)": "checkerboard",
-            "Sọc màu đối kháng (Target Stripes)": "target_stripes",
-            "Đỏ đặc (Solid Red)": "solid_red",
-        }
-        patch_pattern_label = st.selectbox("Kiểu họa tiết miếng dán:", list(pattern_map.keys()))
-        patch_pattern = pattern_map[patch_pattern_label]
-
-        target_candidates = [i for i in range(len(CIFAR10_CLASSES)) if i != true_label]
-        default_target = (true_label + 2) % len(CIFAR10_CLASSES)
-        target_class = st.selectbox(
-            "Lớp mục tiêu tấn công:",
-            target_candidates,
-            index=target_candidates.index(default_target),
-            format_func=lambda i: f"{i} — {CIFAR10_CLASSES[i]}",
+        preset_pos = st.selectbox(
+            "Vị trí nhanh:",
+            ["Chính giữa", "Góc trên trái", "Góc trên phải", "Góc dưới trái", "Góc dưới phải"],
         )
-        attack_strength = st.slider("Cường độ nhiễu đối kháng:", 0.2, 1.5, 1.0, step=0.1)
+        preset_coords = {
+            "Chính giữa": (min(80, max_pos), min(80, max_pos)),
+            "Góc trên trái": (12, 12),
+            "Góc trên phải": (12, max(0, max_pos - 12)),
+            "Góc dưới trái": (max(0, max_pos - 12), 12),
+            "Góc dưới phải": (max(0, max_pos - 12), max(0, max_pos - 12)),
+        }
+        def_r, def_c = preset_coords[preset_pos]
+
+        c_y, c_x = st.columns(2)
+        with c_y:
+            patch_row = st.slider("Hàng (Y):", 0, max_pos, def_r, step=2)
+        with c_x:
+            patch_col = st.slider("Cột (X):", 0, max_pos, def_c, step=2)
 
         st.divider()
-        st.subheader("3. Cấu hình Phòng thủ (Alg. 1 & E2)")
-        mask_w = st.slider(
-            "Cỡ mặt nạ phòng thủ m×m (Lemma 2):",
-            min_value=window_w,
-            max_value=14,
-            value=window_w,
-            help="Mặc định m = w (vừa khít vùng ảnh hưởng patch). Tăng m > w để quan sát hiệu ứng Over-conservative Mask (Mở rộng E2).",
+
+        # 3. Tấn công & Mặt nạ
+        st.subheader("3. Tấn công & Mặt nạ")
+        atk_mode = st.radio(
+            "Kiểu tấn công:",
+            [
+                "PGD thật (Không mục tiêu)",
+                "PGD thật (Có mục tiêu)",
+                "Dán họa tiết tĩnh",
+            ],
         )
-        thres = st.slider("Ngưỡng phát hiện T (Threshold):", 0.0, 0.50, 0.0, step=0.05)
 
-        with st.expander("🔌 Tùy chọn nâng cao: Chạy Checkpoint PyTorch thật"):
-            use_real_torch = st.checkbox("Dùng mô hình PyTorch thật (nếu đã cài torch + có .pth)", value=False)
-            pg_repo_dir = st.text_input("Thư mục PatchGuard gốc:", value=os.path.join(REPO_ROOT, "PatchGuard"))
-            ckpt_dir = st.text_input("Thư mục checkpoints:", value=os.path.join(REPO_ROOT, "checkpoints"))
-
-    # Tạo ảnh sau khi gắn miếng dán
-    img_adv_rgb = apply_patch_to_image(
-        img_clean_rgb,
-        row=patch_row,
-        col=patch_col,
-        patch_px=patch_px,
-        pattern=patch_pattern,
-        seed=42,
-    )
-
-    # Chạy suy luận (PyTorch thật nếu bật & đủ điều kiện, ngược lại chạy Engine mô phỏng)
-    result = None
-    if use_real_torch:
-        ok_torch, msg_torch, bundle = try_load_pytorch_models(pg_repo_dir, ckpt_dir)
-        if ok_torch and bundle is not None:
-            st.success(f"Đang chạy trực tiếp trên Checkpoint thật — {msg_torch}")
-            result = run_real_pytorch_inference(
-                bundle, img_clean_rgb, img_adv_rgb, true_label, window_w, mask_w, thres=thres
+        target_candidates = [i for i in range(len(CIFAR10_CLASSES)) if i != true_label]
+        target_class = (true_label + 2) % len(CIFAR10_CLASSES)
+        if "Có mục tiêu" in atk_mode:
+            target_class = st.selectbox(
+                "Ép model đoán thành:",
+                target_candidates,
+                index=target_candidates.index(target_class),
+                format_func=lambda i: f"{i} — {CIFAR10_CLASSES[i]}",
             )
-        else:
-            st.warning(f"{msg_torch} — Tự động chuyển về Engine Mô phỏng tương tác.")
 
-    if result is None:
-        result = simulate_bagnet_and_resnet(
-            img_rgb=img_clean_rgb,
+        if "PGD" in atk_mode:
+            pgd_steps = st.slider("Số bước PGD:", 5, 50, 30 if has_gpu else 15, step=5)
+            pgd_step_size = 0.05
+            patch_pattern = "adversarial"
+        else:
+            pattern_map = {
+                "Nhiễu cao tần": "adversarial",
+                "Bàn cờ tương phản": "checkerboard",
+                "Sọc màu": "target_stripes",
+                "Đỏ đặc": "solid_red",
+            }
+            patch_pattern = pattern_map[st.selectbox("Họa tiết:", list(pattern_map.keys()))]
+            pgd_steps = 0
+            pgd_step_size = 0.05
+
+        mask_w = st.slider("Cỡ mặt nạ m×m (E2):", window_w, 14, window_w)
+        thres = st.slider("Ngưỡng phát hiện T:", 0.0, 0.50, 0.0, step=0.05)
+
+    # --------------------------------------------------------------------------
+    # KHUNG XEM TRƯỚC VÙNG TẤN CÔNG + NÚT BẤM CHẠY
+    # --------------------------------------------------------------------------
+    prev_col, ctrl_col = st.columns([1.0, 1.45])
+    with prev_col:
+        fig_prev, ax_p = plt.subplots(figsize=(4.0, 4.0))
+        ax_p.imshow(img_clean_rgb)
+        ax_p.add_patch(
+            patches.Rectangle(
+                (patch_col, patch_row),
+                patch_px,
+                patch_px,
+                lw=2.5,
+                ec="#ff1744",
+                fc=(1.0, 0.09, 0.27, 0.22),
+                ls="--",
+            )
+        )
+        ax_p.set_title(
+            f"Vùng tấn công: ({patch_row}, {patch_col}) · {patch_px}×{patch_px} px ({patch_pct}%)",
+            fontsize=9.8,
+            fontweight="bold",
+            color="#b91c1c",
+        )
+        ax_p.axis("off")
+        plt.tight_layout()
+        st.pyplot(fig_prev)
+        plt.close(fig_prev)
+
+    with ctrl_col:
+        st.success(f"✅ {msg_torch} (`{os.path.relpath(found_ckpt_dir, REPO_ROOT)}`)")
+        st.markdown(
+            f"""
+            - **Ảnh đang chọn:** `{sample_title}` — Nhãn thật: **`{CIFAR10_CLASSES[true_label]}`**
+            - **Miếng dán:** `{patch_px}×{patch_px}` px (`{patch_pct}%`) tại `(Y={patch_row}, X={patch_col})` → tối đa `{window_w}×{window_w}` ô trên `22×22`
+            - **Chiến lược:** `{atk_mode}` {f'({pgd_steps} bước)' if 'PGD' in atk_mode else ''}
+            - **Phòng thủ:** `PatchGuard Mask-BN` (mặt nạ `{mask_w}×{mask_w}`, ngưỡng `T={thres:.2f}`)
+            """
+        )
+
+        run_clicked = st.button(
+            "🚀 CHẠY TẤN CÔNG & ĐỂ PATCHGUARD BẮT",
+            type="primary",
+            use_container_width=True,
+        )
+
+    # --------------------------------------------------------------------------
+    # CHẠY TẤN CÔNG & PHÒNG THỦ
+    # --------------------------------------------------------------------------
+    if run_clicked:
+        pgd_elapsed = 0.0
+        if "PGD" in atk_mode:
+            prog = st.progress(0, text="Đang tối ưu miếng dán PGD trên BagNet-17 & ResNet-50...")
+            def _on_step(cur: int, total: int, prn: int, pbn: int):
+                prog.progress(
+                    cur / total,
+                    text=f"PGD bước {cur}/{total} — ResNet-50: {CIFAR10_CLASSES[prn]} | BagNet-17: {CIFAR10_CLASSES[pbn]}",
+                )
+
+            img_adv_rgb, _, pgd_elapsed = generate_adversarial_patch_pgd_real(
+                models_bundle=models_bundle,
+                img_clean_rgb=img_clean_rgb,
+                true_label=true_label,
+                patch_row=patch_row,
+                patch_col=patch_col,
+                patch_px=patch_px,
+                steps=pgd_steps,
+                step_size=pgd_step_size,
+                targeted=("Có mục tiêu" in atk_mode),
+                target_class=target_class,
+                seed=42,
+                progress_cb=_on_step,
+            )
+            prog.empty()
+        else:
+            img_adv_rgb = apply_patch_to_image(
+                img_clean_rgb, patch_row, patch_col, patch_px, pattern=patch_pattern, seed=42
+            )
+
+        res = run_real_pytorch_inference(
+            models_bundle=models_bundle,
+            img_clean_rgb=img_clean_rgb,
+            img_adv_rgb=img_adv_rgb,
             true_label=true_label,
-            patch_row=patch_row,
-            patch_col=patch_col,
-            patch_px=patch_px,
             window_w=window_w,
             mask_w=mask_w,
             thres=thres,
-            attack_strength=attack_strength,
-            target_class=target_class,
-            seed=42,
+            patch_row=patch_row,
+            patch_col=patch_col,
+            patch_px=patch_px,
         )
+        res["pgd_elapsed"] = pgd_elapsed
 
-    # --- HÀNG 1: 4 METRIC CARDS ---
-    m1, m2, m3, m4 = st.columns(4)
-    rn_ok = result["pred_rn_adv"] == true_label
-    bn_ok = result["pred_bn_adv"] == true_label
-    pg_ok = result["pred_pg_adv"] == true_label
+        st.session_state["last_run"] = {
+            "img_clean_rgb": img_clean_rgb,
+            "img_adv_rgb": img_adv_rgb,
+            "true_label": true_label,
+            "patch_row": patch_row,
+            "patch_col": patch_col,
+            "patch_px": patch_px,
+            "patch_pct": patch_pct,
+            "window_w": window_w,
+            "mask_w": mask_w,
+            "thres": thres,
+            "res": res,
+        }
 
-    with m1:
-        st.markdown("**ResNet-50 (Không phòng thủ)**")
+    # --------------------------------------------------------------------------
+    # HIỂN THỊ KẾT QUẢ BẮT ĐƯỢC HAY KHÔNG
+    # --------------------------------------------------------------------------
+    if "last_run" in st.session_state:
+        run_data = st.session_state["last_run"]
+        r_clean = run_data["img_clean_rgb"]
+        r_adv = run_data["img_adv_rgb"]
+        r_y = int(run_data["true_label"])
+        r_row = int(run_data["patch_row"])
+        r_col = int(run_data["patch_col"])
+        r_px = int(run_data["patch_px"])
+        r_pct = run_data["patch_pct"]
+        r_win = int(run_data["window_w"])
+        r_mask = int(run_data["mask_w"])
+        result = run_data["res"]
+
+        rn_ok = result["pred_rn_adv"] == r_y
+        bn_ok = result["pred_bn_adv"] == r_y
+        pg_ok = result["pred_pg_adv"] == r_y
+        any_undef_fooled = (not rn_ok) or (not bn_ok)
+
+        # 1. BANNER KẾT LUẬN LỚN: BẮT ĐƯỢC HAY KHÔNG
+        if pg_ok and any_undef_fooled:
+            v_bg, v_bd, v_txt = "#dcfce7", "#16a34a", "#14532d"
+            v_title = "✅ PATCHGUARD BẮT THÀNH CÔNG — ĐÃ CHẶN ĐỨNG MIẾNG DÁN ĐỐI KHÁNG!"
+            v_desc = (
+                f"Mô hình không phòng thủ đã bị đánh lừa, nhưng PatchGuard khoanh vùng cửa sổ {r_mask}×{r_mask} "
+                f"và giữ vững nhãn đúng <b>{CIFAR10_CLASSES[r_y].upper()}</b> "
+                f"(PGD {result['pgd_elapsed']:.2f}s · Suy luận {result['infer_ms']:.1f} ms)."
+            )
+        elif pg_ok:
+            v_bg, v_bd, v_txt = "#e0f2fe", "#0284c7", "#0c4a6e"
+            v_title = "✅ PATCHGUARD GIỮ VỮNG NHÃN ĐÚNG (MIẾNG DÁN CHƯA ĐÁNH LỪA ĐƯỢC MODEL)"
+            v_desc = (
+                f"PatchGuard vẫn giữ đúng nhãn <b>{CIFAR10_CLASSES[r_y].upper()}</b>. "
+                f"Mẹo: tăng số bước PGD hoặc thử ảnh CIFAR-10 test thật để thấy ResNet-50 / BagNet-17 bị đánh lừa rõ hơn."
+            )
+        else:
+            v_bg, v_bd, v_txt = "#fee2e2", "#dc2626", "#7f1d1d"
+            v_title = "❌ PATCHGUARD KHÔNG BẮT ĐƯỢC — DỰ ĐOÁN BỊ ĐÁNH LỪA!"
+            v_desc = (
+                f"PatchGuard đoán nhầm thành <b>{CIFAR10_CLASSES[result['pred_pg_adv']].upper()}</b> "
+                f"(thay vì <b>{CIFAR10_CLASSES[r_y].upper()}</b>). Nguyên nhân: cỡ patch {r_pct}% quá lớn hoặc mặt nạ {r_mask}×{r_mask} đã xóa mất đặc trưng lớp đúng (Case {result['cert_lemma2']})."
+            )
+
         st.markdown(
-            f"<div style='font-size:1.35rem;'>{_status_badge(CIFAR10_CLASSES[result['pred_rn_adv']], rn_ok)}</div>",
+            f"""
+            <div class="verdict-box" style="background:{v_bg}; border-left: 8px solid {v_bd}; color:{v_txt};">
+                <div class="verdict-title">{v_title}</div>
+                <div class="verdict-desc">{v_desc}</div>
+            </div>
+            """,
             unsafe_allow_html=True,
         )
-        st.caption(f"Ảnh sạch: {CIFAR10_CLASSES[result['pred_rn_clean']]}")
 
-    with m2:
-        st.markdown("**BagNet-17 (Không phòng thủ)**")
-        st.markdown(
-            f"<div style='font-size:1.35rem;'>{_status_badge(CIFAR10_CLASSES[result['pred_bn_adv']], bn_ok)}</div>",
-            unsafe_allow_html=True,
+        # 2. 3 THẺ SO SÁNH TRỰC DIỆN
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            pill = "<span class='pill-ok'>✅ ĐÚNG</span>" if rn_ok else "<span class='pill-fail'>❌ BỊ LỪA</span>"
+            st.markdown(
+                f"""
+                <div class="model-card">
+                    <div style="font-size:0.88rem;color:#475569;font-weight:600;">ResNet-50 (Không phòng thủ)</div>
+                    <div style="font-size:1.35rem;font-weight:800;margin:0.2rem 0;">
+                        {CIFAR10_CLASSES[result['pred_rn_adv']]} &nbsp;{pill}
+                    </div>
+                    <div style="font-size:0.83rem;color:#64748b;">
+                        Độ tự tin: {result['conf_rn_adv']:.1f}% &nbsp;|&nbsp; Sạch: {CIFAR10_CLASSES[result['pred_rn_clean']]} ({result['conf_rn_clean']:.1f}%)
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        with c2:
+            pill = "<span class='pill-ok'>✅ ĐÚNG</span>" if bn_ok else "<span class='pill-fail'>❌ BỊ LỪA</span>"
+            st.markdown(
+                f"""
+                <div class="model-card">
+                    <div style="font-size:0.88rem;color:#475569;font-weight:600;">BagNet-17 (Không phòng thủ)</div>
+                    <div style="font-size:1.35rem;font-weight:800;margin:0.2rem 0;">
+                        {CIFAR10_CLASSES[result['pred_bn_adv']]} &nbsp;{pill}
+                    </div>
+                    <div style="font-size:0.83rem;color:#64748b;">
+                        Độ tự tin: {result['conf_bn_adv']:.1f}% &nbsp;|&nbsp; Sạch: {CIFAR10_CLASSES[result['pred_bn_clean']]} ({result['conf_bn_clean']:.1f}%)
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        with c3:
+            if pg_ok:
+                pill = "<span class='pill-ok'>🛡️ BẮT ĐƯỢC &amp; GIỮ ĐÚNG</span>"
+            else:
+                pill = "<span class='pill-fail'>❌ THẤT BẠI</span>"
+
+            cert_code = int(result["cert_lemma2"])
+            cert_pill = (
+                "<span class='pill-ok'>Alg.2: Case 2 (Bền vững)</span>"
+                if cert_code == 2
+                else (
+                    "<span class='pill-warn'>Alg.2: Case 1 (Nhạy cảm)</span>"
+                    if cert_code == 1
+                    else "<span class='pill-fail'>Alg.2: Case 0 (Sai sạch)</span>"
+                )
+            )
+            st.markdown(
+                f"""
+                <div class="model-card" style="border-color:{'#16a34a' if pg_ok else '#dc2626'}; border-width:2px;">
+                    <div style="font-size:0.88rem;color:#475569;font-weight:600;">PatchGuard (Mask-BN {r_mask}×{r_mask})</div>
+                    <div style="font-size:1.35rem;font-weight:800;margin:0.2rem 0;">
+                        {CIFAR10_CLASSES[result['pred_pg_adv']]} &nbsp;{pill}
+                    </div>
+                    <div style="font-size:0.83rem;color:#64748b;">{cert_pill}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        st.write("")
+
+        # 3. 4 KHUNG HÌNH TRỰC QUAN QUÁ TRÌNH BẮT PATCH
+        trace_adv = result["trace_adv"]
+        atk_cls = int(result["attacked_cls"])
+        atk_name = CIFAR10_CLASSES[atk_cls]
+        wr, wc = trace_adv["best_coords"][atk_cls]
+
+        hm_before = trace_adv["clipped"][:, :, atk_cls].copy()
+        hm_after = hm_before.copy()
+        if trace_adv["is_masked"][atk_cls]:
+            hm_after[wr : min(FEAT_H, wr + r_mask), wc : min(FEAT_W, wc + r_mask)] = 0.0
+        vmax = max(float(hm_before.max()), 1e-6)
+
+        fig_vis, axes = plt.subplots(1, 4, figsize=(17, 4.1))
+
+        axes[0].imshow(r_clean)
+        axes[0].set_title(f"1. Ảnh gốc (192×192)\nNhãn thật: {CIFAR10_CLASSES[r_y]}", fontsize=10.5, fontweight="bold", color="#166534")
+        axes[0].axis("off")
+
+        axes[1].imshow(r_adv)
+        axes[1].add_patch(patches.Rectangle((r_col, r_row), r_px, r_px, lw=2.3, ec="#ff1744", fc="none", ls="--"))
+        rn_t = "[ĐÚNG]" if rn_ok else "[SAI]"
+        bn_t = "[ĐÚNG]" if bn_ok else "[SAI]"
+        axes[1].set_title(
+            f"2. Ảnh bị gắn Patch {r_px}×{r_px}\nResNet: {CIFAR10_CLASSES[result['pred_rn_adv']]} {rn_t} | BagNet: {CIFAR10_CLASSES[result['pred_bn_adv']]} {bn_t}",
+            fontsize=10,
+            fontweight="bold",
+            color="#991b1b" if any_undef_fooled else "#166534",
         )
-        st.caption(f"Ảnh sạch: {CIFAR10_CLASSES[result['pred_bn_clean']]}")
+        axes[1].axis("off")
 
-    with m3:
-        st.markdown("**PatchGuard (Mask-BN)**")
-        st.markdown(
-            f"<div style='font-size:1.35rem;'>{_status_badge(CIFAR10_CLASSES[result['pred_pg_adv']], pg_ok)}</div>",
-            unsafe_allow_html=True,
+        im_b = axes[2].imshow(hm_before, cmap="inferno", vmin=0.0, vmax=vmax)
+        axes[2].add_patch(patches.Rectangle((wc - 0.5, wr - 0.5), r_mask, r_mask, lw=2.3, ec="#00e5ff", fc="none"))
+        axes[2].set_title(f"3. Bản đồ 22×22 — Lớp '{atk_name}'\nDETECT {r_mask}×{r_mask} tại ({wr}, {wc})", fontsize=10, fontweight="bold")
+        axes[2].set_xlabel("Cột feature map")
+        axes[2].set_ylabel("Hàng feature map")
+        fig_vis.colorbar(im_b, ax=axes[2], fraction=0.046, pad=0.04)
+
+        im_a = axes[3].imshow(hm_after, cmap="inferno", vmin=0.0, vmax=vmax)
+        axes[3].add_patch(patches.Rectangle((wc - 0.5, wr - 0.5), r_mask, r_mask, lw=2.0, ec="#76ff03", fc="none", ls="--"))
+        pg_t = "[ĐÚNG]" if pg_ok else "[SAI]"
+        axes[3].set_title(
+            f"4. Sau ROBUSTMASKING\nXóa đỉnh nhiễu (-{trace_adv['max_win_vals'][atk_cls]:.1f}) -> {CIFAR10_CLASSES[result['pred_pg_adv']].upper()} {pg_t}",
+            fontsize=10,
+            fontweight="bold",
+            color="#166534" if pg_ok else "#991b1b",
         )
-        st.caption(f"Cửa sổ mặt nạ: {mask_w}×{mask_w} trên 22×22")
+        axes[3].set_xlabel("Cột feature map")
+        axes[3].set_yticks([])
+        fig_vis.colorbar(im_a, ax=axes[3], fraction=0.046, pad=0.04)
 
-    with m4:
-        cert_label, bg_col, txt_col = _cert_text(int(result["cert_lemma2"]))
-        st.markdown("**Chứng nhận Bền vững (Alg. 2 / Lemma 2)**")
-        st.markdown(
-            f"<div class='cert-badge' style='background:{bg_col};color:{txt_col};'>{cert_label}</div>",
-            unsafe_allow_html=True,
-        )
-        st.caption(f"Alg.2 chuẩn (w={window_w}): Case {result['cert_alg2']} | Mask m={mask_w}: Case {result['cert_lemma2']}")
-
-    st.divider()
-
-    # --- HÀNG 2: 4 KHUNG HÌNH TRỰC QUAN ---
-    trace_adv = result["trace_adv"]
-    atk_cls = int(result["attacked_cls"])
-    atk_name = CIFAR10_CLASSES[atk_cls]
-    wr, wc = trace_adv["best_coords"][atk_cls]
-
-    hm_before = trace_adv["clipped"][:, :, atk_cls].copy()
-    hm_after = hm_before.copy()
-    if trace_adv["is_masked"][atk_cls]:
-        hm_after[wr : min(FEAT_H, wr + mask_w), wc : min(FEAT_W, wc + mask_w)] = 0.0
-    vmax = max(float(hm_before.max()), 1e-6)
-
-    fig_vis, axes = plt.subplots(1, 4, figsize=(17, 4.1))
-
-    axes[0].imshow(img_clean_rgb)
-    axes[0].set_title(f"1. Ảnh sạch (192×192)\nNhãn thật: {CIFAR10_CLASSES[true_label]}", fontsize=10.5, fontweight="bold", color="#166534")
-    axes[0].axis("off")
-
-    axes[1].imshow(img_adv_rgb)
-    axes[1].add_patch(
-        patches.Rectangle((patch_col, patch_row), patch_px, patch_px, lw=2.3, ec="#ff1744", fc="none", ls="--")
-    )
-    rn_t = "[ĐÚNG]" if rn_ok else "[SAI]"
-    bn_t = "[ĐÚNG]" if bn_ok else "[SAI]"
-    axes[1].set_title(
-        f"2. Gắn Patch {patch_px}×{patch_px} ({patch_pct}%)\nResNet: {CIFAR10_CLASSES[result['pred_rn_adv']]} {rn_t} | BagNet: {CIFAR10_CLASSES[result['pred_bn_adv']]} {bn_t}",
-        fontsize=10,
-        fontweight="bold",
-        color="#991b1b" if not (rn_ok and bn_ok) else "#166534",
-    )
-    axes[1].axis("off")
-
-    im_b = axes[2].imshow(hm_before, cmap="inferno", vmin=0.0, vmax=vmax)
-    axes[2].add_patch(
-        patches.Rectangle((wc - 0.5, wr - 0.5), mask_w, mask_w, lw=2.3, ec="#00e5ff", fc="none")
-    )
-    axes[2].set_title(
-        f"3. Local Logits ({FEAT_H}×{FEAT_W}) — '{atk_name}'\nDETECT cửa sổ {mask_w}×{mask_w} tại ({wr}, {wc})",
-        fontsize=10,
-        fontweight="bold",
-    )
-    axes[2].set_xlabel("Cột feature map")
-    axes[2].set_ylabel("Hàng feature map")
-    fig_vis.colorbar(im_b, ax=axes[2], fraction=0.046, pad=0.04)
-
-    im_a = axes[3].imshow(hm_after, cmap="inferno", vmin=0.0, vmax=vmax)
-    axes[3].add_patch(
-        patches.Rectangle((wc - 0.5, wr - 0.5), mask_w, mask_w, lw=2.0, ec="#76ff03", fc="none", ls="--")
-    )
-    pg_t = "[ĐÚNG]" if pg_ok else "[SAI]"
-    axes[3].set_title(
-        f"4. Sau ROBUSTMASKING\nXóa đỉnh nhiễu (-{trace_adv['max_win_vals'][atk_cls]:.1f})\nDự đoán: {CIFAR10_CLASSES[result['pred_pg_adv']].upper()} {pg_t}",
-        fontsize=10,
-        fontweight="bold",
-        color="#166534" if pg_ok else "#991b1b",
-    )
-    axes[3].set_xlabel("Cột feature map")
-    axes[3].set_yticks([])
-    fig_vis.colorbar(im_a, ax=axes[3], fraction=0.046, pad=0.04)
-
-    plt.tight_layout()
-    st.pyplot(fig_vis)
-    plt.close(fig_vis)
-
-    # --- HÀNG 3: BIỂU ĐỒ BẰNG CHỨNG 10 LỚP & CHI TIẾT TRUY VẾT ---
-    col_bar, col_info = st.columns([1.45, 1.0])
-    with col_bar:
-        fig_bar, ax_b = plt.subplots(figsize=(8.2, 3.8))
-        y_pos = np.arange(len(CIFAR10_CLASSES))
-        h_bar = 0.38
-        ax_b.barh(y_pos + h_bar / 2, trace_adv["raw_global"], height=h_bar, color="#ef5350", alpha=0.88, label="Trước Masking (BagNet thường)")
-        ax_b.barh(y_pos - h_bar / 2, trace_adv["masked_global"], height=h_bar, color="#2e7d32", alpha=0.92, label="Sau ROBUSTMASKING (PatchGuard)")
-        ax_b.set_yticks(y_pos)
-        ax_b.set_yticklabels(
-            [
-                f"[ĐÚNG] {c}" if idx == true_label else (f"[MỤC TIÊU] {c}" if idx == atk_cls else c)
-                for idx, c in enumerate(CIFAR10_CLASSES)
-            ],
-            fontsize=9.5,
-        )
-        ax_b.invert_yaxis()
-        ax_b.set_xlabel("Tổng bằng chứng (Clipped Local Logits)")
-        ax_b.set_title("So sánh Bằng chứng 10 lớp trước & sau Robust Masking", fontsize=11, fontweight="bold")
-        ax_b.legend(loc="lower right", fontsize=8.5)
-        ax_b.grid(axis="x", linestyle=":", alpha=0.5)
         plt.tight_layout()
-        st.pyplot(fig_bar)
-        plt.close(fig_bar)
+        st.pyplot(fig_vis)
+        plt.close(fig_vis)
 
-    with col_info:
-        st.subheader("🔎 Chi tiết Truy vết Thuật toán")
-        raw_g = trace_adv["raw_global"]
-        msk_g = trace_adv["masked_global"]
-        true_after = float(msk_g[true_label])
-        runner_after = float(max(msk_g[k] for k in range(len(CIFAR10_CLASSES)) if k != true_label))
-        margin_after = true_after - runner_after
+        # 4. CHI TIẾT PHỤ (GỌN TRONG 1 EXPANDER)
+        with st.expander("📈 Xem biểu đồ bằng chứng 10 lớp & thông số truy vết chi tiết"):
+            col_bar, col_info = st.columns([1.45, 1.0])
+            with col_bar:
+                fig_bar, ax_b = plt.subplots(figsize=(8.0, 3.6))
+                y_pos = np.arange(len(CIFAR10_CLASSES))
+                h_bar = 0.38
+                ax_b.barh(y_pos + h_bar / 2, trace_adv["raw_global"], height=h_bar, color="#ef5350", alpha=0.88, label="Trước Masking")
+                ax_b.barh(y_pos - h_bar / 2, trace_adv["masked_global"], height=h_bar, color="#2e7d32", alpha=0.92, label="Sau ROBUSTMASKING")
+                ax_b.set_yticks(y_pos)
+                ax_b.set_yticklabels(
+                    [
+                        f"[ĐÚNG] {c}" if idx == r_y else (f"[NHIỄU] {c}" if idx == atk_cls else c)
+                        for idx, c in enumerate(CIFAR10_CLASSES)
+                    ],
+                    fontsize=9.2,
+                )
+                ax_b.invert_yaxis()
+                ax_b.set_xlabel("Tổng bằng chứng (Clipped Local Logits)")
+                ax_b.legend(loc="lower right", fontsize=8.5)
+                ax_b.grid(axis="x", linestyle=":", alpha=0.5)
+                plt.tight_layout()
+                st.pyplot(fig_bar)
+                plt.close(fig_bar)
 
-        df_trace = pd.DataFrame(
-            [
-                {"Thông số": "Nhãn thật", "Giá trị": f"{CIFAR10_CLASSES[true_label]} (id={true_label})"},
-                {"Thông số": "Vùng feature map bị patch chạm", "Giá trị": f"hàng {result['feat_box'][0]}..{result['feat_box'][0]+result['feat_box'][2]-1}, cột {result['feat_box'][1]}..{result['feat_box'][1]+result['feat_box'][3]-1}" if result["feat_box"] else "Chế độ PyTorch thật"},
-                {"Thông số": f"Cửa sổ DETECT trên '{atk_name}'", "Giá trị": f"tọa độ ({wr}, {wc}), cỡ {mask_w}×{mask_w}"},
-                {"Thông số": f"Bằng chứng '{atk_name}' trước → sau", "Giá trị": f"{raw_g[atk_cls]:.1f} → {msk_g[atk_cls]:.1f}"},
-                {"Thông số": f"Bằng chứng lớp đúng trước → sau", "Giá trị": f"{raw_g[true_label]:.1f} → {msk_g[true_label]:.1f}"},
-                {"Thông số": "Biên độ lớp đúng còn lại sau Mask", "Giá trị": f"{margin_after:+.1f}"},
-            ]
-        )
-        st.dataframe(df_trace, use_container_width=True, hide_index=True)
-
-    # --- EXPANDER: DEMO MỞ RỘNG E1 & E2 NGAY TRÊN ẢNH ĐANG CHỌN ---
-    with st.expander("🔬 Chạy nhanh Minh họa Mở rộng E1 (Stress Test cỡ Patch) & E2 (Mặt nạ quá thận trọng) trên ảnh này"):
-        c_e1, c_e2 = st.columns(2)
-        with c_e1:
-            st.markdown("**E1: Điểm gãy chứng nhận Algorithm 2 khi tăng cỡ Patch**")
-            e1_rows = []
-            for p_pct, (p_px, w_sz) in PATCH_PRESETS.items():
-                st_e1 = provable_masking_large_mask_fixed(
-                    result["clean_local"], label=true_label, thres=thres, window_shape=(w_sz, w_sz), mask_shape=(w_sz, w_sz)
+            with col_info:
+                raw_g = trace_adv["raw_global"]
+                msk_g = trace_adv["masked_global"]
+                true_after = float(msk_g[r_y])
+                runner_after = float(max(msk_g[k] for k in range(len(CIFAR10_CLASSES)) if k != r_y))
+                df_trace = pd.DataFrame(
+                    [
+                        {"Thông số": "Nhãn thật", "Giá trị": f"{CIFAR10_CLASSES[r_y]} (id={r_y})"},
+                        {"Thông số": f"Cửa sổ DETECT trên '{atk_name}'", "Giá trị": f"({wr}, {wc}), cỡ {r_mask}×{r_mask}"},
+                        {"Thông số": f"Bằng chứng '{atk_name}' trước → sau", "Giá trị": f"{raw_g[atk_cls]:.1f} → {msk_g[atk_cls]:.1f}"},
+                        {"Thông số": "Bằng chứng lớp đúng trước → sau", "Giá trị": f"{raw_g[r_y]:.1f} → {msk_g[r_y]:.1f}"},
+                        {"Thông số": "Biên độ lớp đúng còn lại", "Giá trị": f"{true_after - runner_after:+.1f}"},
+                        {"Thông số": "Alg.2 (w chuẩn) / Lemma 2 (m)", "Giá trị": f"Case {result['cert_alg2']} / Case {result['cert_lemma2']}"},
+                    ]
                 )
-                e1_rows.append(
-                    {
-                        "Cỡ Patch": f"{p_pct}% ({p_px}×{p_px} px)",
-                        "Cửa sổ w": f"{w_sz}×{w_sz}",
-                        "Trạng thái Alg. 2": "Case 2 (Bền vững)" if st_e1 == 2 else ("Case 1 (Gãy)" if st_e1 == 1 else "Case 0 (Sai sạch)"),
-                    }
-                )
-            st.dataframe(pd.DataFrame(e1_rows), use_container_width=True, hide_index=True)
-
-        with c_e2:
-            st.markdown(f"**E2: Tăng cỡ mặt nạ phòng thủ m×m (giữ nguyên patch w={window_w})**")
-            e2_rows = []
-            for m_sz in [w for w in (4, 6, 8, 10, 12, 14) if w >= window_w]:
-                st_e2 = provable_masking_large_mask_fixed(
-                    result["clean_local"], label=true_label, thres=thres, window_shape=(window_w, window_w), mask_shape=(m_sz, m_sz)
-                )
-                e2_rows.append(
-                    {
-                        "Mặt nạ m×m": f"{m_sz}×{m_sz}",
-                        "Trạng thái Lemma 2": "Case 2 (Bền vững)" if st_e2 == 2 else ("Case 1 (Gãy)" if st_e2 == 1 else "Case 0 (Sai sạch)"),
-                    }
-                )
-            st.dataframe(pd.DataFrame(e2_rows), use_container_width=True, hide_index=True)
+                st.dataframe(df_trace, use_container_width=True, hide_index=True)
 
 # ==============================================================================
 # TAB 2: KẾT QUẢ THỰC NGHIỆM NHÓM 6
 # ==============================================================================
 with tab_results:
     st.subheader("Tổng hợp 40 lượt Thực nghiệm Chính thức trên Google Colab (Tesla T4)")
-    st.caption("Nguồn dữ liệu: `report/tables/*.csv` và `report/figures/*.png` trích xuất từ `notebooks/04_analyze_and_plot.ipynb`.")
-
     section = st.selectbox(
-        "Chọn nhóm kết quả cần xem:",
+        "Chọn bảng & biểu đồ cần xem:",
         [
             "1. Tái lập Gốc (Table 4 & Table 5 — CIFAR-10)",
             "2. Mở rộng E1 — Stress Test theo cỡ Patch (0.4% → 25.0%)",
@@ -467,81 +644,21 @@ with tab_results:
     )
 
     cfg_map = {
-        "1. Tái lập Gốc (Table 4 & Table 5 — CIFAR-10)": (
-            "table1_original_vs_reproduced.csv",
-            "fig1",
-            "So sánh độ chính xác sạch & độ chính xác bền vững chứng minh được (PRA) giữa bài báo gốc và kết quả tái lập.",
-        ),
-        "2. Mở rộng E1 — Stress Test theo cỡ Patch (0.4% → 25.0%)": (
-            "table2_e1_patch_stress_test.csv",
-            "fig2",
-            "Mask-BN suy giảm mạnh khi kích thước miếng dán vượt quá 4.8% (PRA: 63.81% -> 47.32% -> 26.75% -> 8.86% -> 0.18%).",
-        ),
-        "3. Mở rộng E2 — Mặt nạ quá thận trọng (Lemma 2)": (
-            "table3_e2_overconservative_mask.csv",
-            "fig3",
-            "Đánh đổi giữa cỡ mặt nạ phòng thủ m×m trên feature map 22×22 và độ chính xác sạch / PRA (vá 2 lỗi NameError & 0/0 trong repo gốc).",
-        ),
-        "4. Mở rộng E3 — Độ trễ suy luận thực tế (ms/ảnh trên Tesla T4)": (
-            "table4_e3_inference_latency.csv",
-            "fig4",
-            "Mask-BN-17 chỉ mất 11.26 ms/ảnh (nhanh gấp ~9.1× so với Mask-DS 102.10 ms/ảnh do Mask-DS phải chạy 32 dải cắt).",
-        ),
+        "1. Tái lập Gốc (Table 4 & Table 5 — CIFAR-10)": ("table1_original_vs_reproduced.csv", "fig1"),
+        "2. Mở rộng E1 — Stress Test theo cỡ Patch (0.4% → 25.0%)": ("table2_e1_patch_stress_test.csv", "fig2"),
+        "3. Mở rộng E2 — Mặt nạ quá thận trọng (Lemma 2)": ("table3_e2_overconservative_mask.csv", "fig3"),
+        "4. Mở rộng E3 — Độ trễ suy luận thực tế (ms/ảnh trên Tesla T4)": ("table4_e3_inference_latency.csv", "fig4"),
     }
 
-    csv_name, fig_prefix, desc = cfg_map[section]
-    st.info(desc)
-
+    csv_name, fig_prefix = cfg_map[section]
     csv_path = os.path.join(TABLES_DIR, csv_name)
     if os.path.isfile(csv_path):
-        st.markdown(f"**Bảng số liệu:** `{csv_name}`")
         st.dataframe(pd.read_csv(csv_path), use_container_width=True, hide_index=True)
     else:
         st.warning(f"Không tìm thấy bảng `{csv_path}`.")
 
     fig_path = _find_figure_by_prefix(fig_prefix)
     if fig_path is not None and os.path.isfile(fig_path):
-        st.markdown(f"**Biểu đồ 300 DPI:** `{os.path.basename(fig_path)}`")
         st.image(fig_path, use_container_width=True)
     else:
         st.warning(f"Không tìm thấy biểu đồ `{fig_prefix}*.png` trong `report/figures/`.")
-
-# ==============================================================================
-# TAB 3: NGUYÊN LÝ & THUẬT TOÁN
-# ==============================================================================
-with tab_theory:
-    st.subheader("Tóm tắt Phương pháp & Phát hiện Kỹ thuật của Nhóm 6")
-
-    col_a, col_b = st.columns(2)
-    with col_a:
-        st.markdown(
-            """
-            #### 1. Giới hạn Vùng tiếp nhận (Small Receptive Field)
-            - CNN thông thường (**ResNet-50**) có receptive field lớn bao phủ gần như toàn bộ ảnh → chỉ cần 1 miếng dán nhỏ `30×30` (2,4% diện tích) có thể làm nhiễu toàn bộ bản đồ đặc trưng.
-            - **BagNet-17** trong PatchGuard giới hạn vùng tiếp nhận mỗi ô đặc trưng ở `17×17` pixel (`stride = 8`). Với ảnh CIFAR-10 nâng cỡ `192×192`, bản đồ local logits có kích thước **`22×22×10`**.
-            - Một miếng dán `30×30` chỉ có thể ảnh hưởng tối đa **`6×6 = 36/484` ô** (~7,4% số ô đặc trưng).
-
-            #### 2. Thuật toán 1 — `ROBUSTMASKING`
-            1. **Clipping `[0, +∞)`**: Cắt bỏ giá trị âm để kẻ tấn công không thể triệt tiêu bằng chứng lớp đúng bằng số âm lớn.
-            2. **DETECT**: Với mỗi lớp `c`, trượt cửa sổ `w×w` trên lưới `22×22` để tìm vùng có tổng bằng chứng lớn nhất.
-            3. **MASK**: Nếu tỷ lệ đóng góp của cửa sổ đó vượt ngưỡng `T` (`max_win / raw_sum > T`), đặt toàn bộ vùng `w×w` đó về `0`.
-            4. **Aggregate**: Cộng tổng bằng chứng còn lại và chọn lớp lớn nhất.
-            """
-        )
-
-    with col_b:
-        st.markdown(
-            """
-            #### 3. Thuật toán 2 & Lemma 2 — Chứng nhận Bền vững
-            - Thuật toán 2 duyệt qua **mọi vị trí đặt patch có thể** trên bản đồ `22×22` để kiểm tra kịch bản xấu nhất:
-              - **Case 0**: Ảnh sạch vốn bị đoán sai.
-              - **Case 1**: Tồn tại ít nhất 1 vị trí đặt patch có thể đảo ngược nhãn dự đoán.
-              - **Case 2 (Provably Robust)**: Không tồn tại vị trí nào phá vỡ được nhãn đúng.
-            - **Phát hiện & Vá lỗi mã nguồn gốc (Mở rộng E2)**:
-              Hàm `provable_masking_large_mask()` trong `utils/defense_utils.py` của tác giả chứa 2 lỗi `NameError` (`in_mask_pred`, `overlap_max`) và lỗi chia `0/0`. Nhóm 6 đã vá sạch lỗi này (`provable_masking_large_mask_fixed`) để chạy hoàn chỉnh thực nghiệm E2.
-
-            #### 4. Thông tin Nhóm 6 & Mã nguồn
-            - **Thành viên:** Đặng Nguyễn Thái Nhân (M5125008) · Nguyễn Thị Minh Trí (M5125026) · Hồ Khải Minh (M5125017)
-            - **GitHub:** `https://github.com/thainhan07103/NHOM-6-PatchGuard2`
-            """
-        )

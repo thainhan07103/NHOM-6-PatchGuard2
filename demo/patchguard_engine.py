@@ -11,6 +11,7 @@ Cung cấp:
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 from typing import Dict, List, Optional, Tuple
@@ -48,6 +49,26 @@ PATCH_PRESETS: Dict[float, Tuple[int, int]] = {
     9.8: (60, 10),
     25.0: (96, 14),
 }
+
+# Tỷ lệ % diện tích ảnh -> (cỡ patch pixel trên 32x32, số dải w trên 32 bands cho Mask-DS)
+DS_PATCH_PRESETS: Dict[float, Tuple[int, int]] = {
+    0.4: (2, 5),
+    2.4: (5, 8),
+    4.8: (7, 10),
+    9.8: (10, 13),
+    25.0: (16, 19),
+}
+
+BAGNET_RF_MAP: Dict[str, int] = {
+    "BagNet-9": 9,
+    "BagNet-17": 17,
+    "BagNet-33": 33,
+}
+
+
+def calc_bagnet_window(patch_px: int, rf_size: int = 17, stride: int = 8) -> int:
+    """Tính kích thước cửa sổ w trên feature map BagNet: ceil((p + r - 1) / s)."""
+    return int(math.ceil((int(patch_px) + int(rf_size) - 1) / float(stride)))
 
 
 def robust_masking_with_trace(
@@ -508,11 +529,148 @@ def try_load_pytorch_models(patchguard_repo_dir: str, ckpt_dir: str) -> Tuple[bo
     resnet50.load_state_dict(_load_state(rn_ckpt))
     resnet50 = resnet50.to(device).eval()
 
-    return True, f"Đã nạp checkpoint thật trên thiết bị: {device}", {
+    bagnets: Dict[str, object] = {"BagNet-17": bagnet17}
+    for bn_name, fn_builder, ckpt_fn in (
+        ("BagNet-9", nets.bagnet.bagnet9, "bagnet9_192_cifar.pth"),
+        ("BagNet-33", nets.bagnet.bagnet33, "bagnet33_192_cifar.pth"),
+    ):
+        p_opt = os.path.join(ckpt_dir, ckpt_fn)
+        if os.path.isfile(p_opt):
+            try:
+                m_opt = fn_builder(pretrained=False, clip_range=None, aggregation="none")
+                m_opt.fc = nn.Linear(m_opt.fc.in_features, len(CIFAR10_CLASSES))
+                m_opt.load_state_dict(_load_state(p_opt))
+                bagnets[bn_name] = m_opt.to(device).eval()
+            except Exception:
+                pass
+
+    ds_resnet18 = None
+    ds_ckpt = os.path.join(ckpt_dir, "ds_cifar.pth")
+    if os.path.isfile(ds_ckpt):
+        try:
+            import nets.dsresnet_cifar as resnet_cifar
+
+            m_ds = resnet_cifar.ResNet18()
+            m_ds.load_state_dict(_load_state(ds_ckpt))
+            ds_resnet18 = m_ds.to(device).eval()
+        except Exception:
+            ds_resnet18 = None
+
+    loaded_extras = [k for k in ("BagNet-9", "BagNet-33") if k in bagnets]
+    if ds_resnet18 is not None:
+        loaded_extras.append("DS-4-ResNet-18")
+    extra_msg = f" (+ {', '.join(loaded_extras)})" if loaded_extras else ""
+
+    return True, f"Đã nạp BagNet-17 & ResNet-50{extra_msg} trên thiết bị: {device}", {
         "device": device,
         "bagnet17": bagnet17,
+        "bagnets": bagnets,
         "resnet50": resnet50,
+        "ds_resnet18": ds_resnet18,
     }
+
+
+def generate_adversarial_patch_pgd_real(
+    models_bundle: dict,
+    img_clean_rgb: np.ndarray,
+    true_label: int,
+    patch_row: int,
+    patch_col: int,
+    patch_px: int,
+    steps: int = 20,
+    step_size: float = 0.05,
+    targeted: bool = False,
+    target_class: Optional[int] = None,
+    seed: int = 42,
+    progress_cb=None,
+    bagnet_name: str = "BagNet-17",
+) -> Tuple[np.ndarray, bool, float]:
+    """
+    Chạy tấn công PGD thật bằng PyTorch tối ưu trực tiếp pixel trong vùng miếng dán
+    để đánh lừa đồng thời ResNet-50 và BagNet thường (không dùng mặt nạ).
+    """
+    import time
+    import torch
+    import torch.nn.functional as F
+
+    torch.manual_seed(seed)
+    device = models_bundle["device"]
+    bagnet_model = models_bundle.get("bagnets", {}).get(bagnet_name, models_bundle["bagnet17"])
+    resnet50 = models_bundle["resnet50"]
+
+    mean_t = torch.tensor(CIFAR10_MEAN, device=device, dtype=torch.float32).view(1, 3, 1, 1)
+    std_t = torch.tensor(CIFAR10_STD, device=device, dtype=torch.float32).view(1, 3, 1, 1)
+
+    x_pix_clean = (
+        torch.from_numpy(img_clean_rgb.astype(np.float32) / 255.0)
+        .permute(2, 0, 1)
+        .unsqueeze(0)
+        .to(device)
+    )
+
+    r0 = max(0, min(int(patch_row), IMG_SIZE - patch_px))
+    c0 = max(0, min(int(patch_col), IMG_SIZE - patch_px))
+    patch_mask = torch.zeros((1, 1, IMG_SIZE, IMG_SIZE), dtype=torch.bool, device=device)
+    patch_mask[:, :, r0 : r0 + patch_px, c0 : c0 + patch_px] = True
+
+    y_true_t = torch.tensor([int(true_label)], dtype=torch.long, device=device)
+    if target_class is None:
+        target_class = (int(true_label) + 2) % len(CIFAR10_CLASSES)
+    y_tgt_t = torch.tensor([int(target_class)], dtype=torch.long, device=device)
+
+    rand_patch = torch.rand((1, 3, IMG_SIZE, IMG_SIZE), device=device)
+    x_adv = torch.where(patch_mask, rand_patch, x_pix_clean).detach()
+
+    best_x = x_adv.clone()
+    best_score = -1e9
+    fooled_both = False
+    t0 = time.perf_counter()
+
+    for step_idx in range(int(steps)):
+        x_adv.requires_grad_(True)
+        x_in = torch.where(patch_mask, x_adv, x_pix_clean)
+        x_norm = (x_in - mean_t) / std_t
+
+        logits_rn = resnet50(x_norm)
+        logits_bn = bagnet_model(x_norm).mean(dim=(1, 2))
+        pred_rn = int(logits_rn.argmax(dim=1).item())
+        pred_bn = int(logits_bn.argmax(dim=1).item())
+
+        if targeted:
+            # Tấn công có mục tiêu: giảm CrossEntropy về target_class (nên tối đa hóa -loss)
+            loss_rn = -F.cross_entropy(logits_rn, y_tgt_t)
+            loss_bn = -F.cross_entropy(logits_bn, y_tgt_t)
+            w_rn = 2.0 if pred_rn != target_class else 0.4
+            w_bn = 2.0 if pred_bn != target_class else 0.4
+            both_ok = (pred_rn == target_class) and (pred_bn == target_class)
+        else:
+            # Tấn công không mục tiêu: tăng CrossEntropy với nhãn thật
+            loss_rn = F.cross_entropy(logits_rn, y_true_t)
+            loss_bn = F.cross_entropy(logits_bn, y_true_t)
+            w_rn = 2.0 if pred_rn == true_label else 0.4
+            w_bn = 2.0 if pred_bn == true_label else 0.4
+            both_ok = (pred_rn != true_label) and (pred_bn != true_label)
+
+        total_loss = w_rn * loss_rn + w_bn * loss_bn
+        score = (100.0 if both_ok else 0.0) + float(loss_rn.item() + loss_bn.item())
+        if score > best_score:
+            best_score = score
+            best_x = x_in.detach().clone()
+            fooled_both = both_ok
+
+        grad = torch.autograd.grad(total_loss, x_adv)[0]
+        with torch.no_grad():
+            x_adv = x_adv + float(step_size) * grad.sign()
+            x_adv = torch.where(patch_mask, x_adv.clamp(0.0, 1.0), x_pix_clean).detach()
+
+        if progress_cb is not None:
+            progress_cb(step_idx + 1, int(steps), pred_rn, pred_bn)
+
+    elapsed = time.perf_counter() - t0
+    adv_rgb = (
+        best_x.squeeze(0).detach().cpu().clamp(0.0, 1.0).permute(1, 2, 0).numpy() * 255.0
+    ).round().astype(np.uint8)
+    return adv_rgb, fooled_both, elapsed
 
 
 def run_real_pytorch_inference(
@@ -523,12 +681,17 @@ def run_real_pytorch_inference(
     window_w: int,
     mask_w: int,
     thres: float = 0.0,
+    patch_row: int = 80,
+    patch_col: int = 80,
+    patch_px: int = 30,
+    bagnet_name: str = "BagNet-17",
 ) -> Dict[str, object]:
-    """Chạy suy luận thật trên BagNet-17 & ResNet-50 PyTorch."""
+    """Chạy suy luận thật trên BagNet & ResNet-50 PyTorch kèm xác suất Softmax và độ trễ."""
+    import time
     import torch
 
     device = models_bundle["device"]
-    bagnet17 = models_bundle["bagnet17"]
+    bagnet_model = models_bundle.get("bagnets", {}).get(bagnet_name, models_bundle["bagnet17"])
     resnet50 = models_bundle["resnet50"]
 
     mean_t = torch.tensor(CIFAR10_MEAN, device=device, dtype=torch.float32).view(1, 3, 1, 1)
@@ -541,10 +704,24 @@ def run_real_pytorch_inference(
     with torch.no_grad():
         x_c = _to_norm_tensor(img_clean_rgb)
         x_a = _to_norm_tensor(img_adv_rgb)
-        clean_local = bagnet17(x_c).squeeze(0).detach().cpu().numpy()
-        adv_local = bagnet17(x_a).squeeze(0).detach().cpu().numpy()
-        pred_rn_clean = int(resnet50(x_c).argmax(dim=1).item())
-        pred_rn_adv = int(resnet50(x_a).argmax(dim=1).item())
+
+        clean_local_t = bagnet_model(x_c)
+        t0 = time.perf_counter()
+        adv_local_t = bagnet_model(x_a)
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+        infer_ms = (time.perf_counter() - t0) * 1000.0
+
+        rn_c_probs = torch.softmax(resnet50(x_c), dim=1).squeeze(0).detach().cpu().numpy()
+        rn_a_probs = torch.softmax(resnet50(x_a), dim=1).squeeze(0).detach().cpu().numpy()
+        bn_c_probs = torch.softmax(clean_local_t.mean(dim=(1, 2)), dim=1).squeeze(0).detach().cpu().numpy()
+        bn_a_probs = torch.softmax(adv_local_t.mean(dim=(1, 2)), dim=1).squeeze(0).detach().cpu().numpy()
+
+        clean_local = clean_local_t.squeeze(0).detach().cpu().numpy()
+        adv_local = adv_local_t.squeeze(0).detach().cpu().numpy()
+
+    pred_rn_clean = int(np.argmax(rn_c_probs))
+    pred_rn_adv = int(np.argmax(rn_a_probs))
 
     trace_clean = robust_masking_with_trace(clean_local, thres=thres, window_shape=(mask_w, mask_w))
     trace_adv = robust_masking_with_trace(adv_local, thres=thres, window_shape=(mask_w, mask_w))
@@ -554,15 +731,29 @@ def run_real_pytorch_inference(
     pred_pg_clean = int(trace_clean["pred_after"])
     pred_pg_adv = int(trace_adv["pred_after"])
 
-    attacked_cls = pred_bn_adv if pred_bn_adv != true_label else (
-        pred_rn_adv if pred_rn_adv != true_label else int(np.argsort(trace_adv["raw_global"])[-2])
+    attacked_cls = (
+        pred_bn_adv
+        if pred_bn_adv != true_label
+        else (
+            pred_rn_adv
+            if pred_rn_adv != true_label
+            else int(np.argsort(trace_adv["raw_global"])[-2])
+        )
     )
 
     cert_alg2 = provable_masking_large_mask_fixed(
-        clean_local, label=true_label, thres=thres, window_shape=(window_w, window_w), mask_shape=(window_w, window_w)
+        clean_local,
+        label=true_label,
+        thres=thres,
+        window_shape=(window_w, window_w),
+        mask_shape=(window_w, window_w),
     )
     cert_lemma2 = provable_masking_large_mask_fixed(
-        clean_local, label=true_label, thres=thres, window_shape=(window_w, window_w), mask_shape=(mask_w, mask_w)
+        clean_local,
+        label=true_label,
+        thres=thres,
+        window_shape=(window_w, window_w),
+        mask_shape=(mask_w, mask_w),
     )
 
     return {
@@ -577,8 +768,197 @@ def run_real_pytorch_inference(
         "pred_bn_adv": pred_bn_adv,
         "pred_pg_clean": pred_pg_clean,
         "pred_pg_adv": pred_pg_adv,
+        "conf_rn_clean": float(rn_c_probs[pred_rn_clean] * 100.0),
+        "conf_rn_adv": float(rn_a_probs[pred_rn_adv] * 100.0),
+        "conf_bn_clean": float(bn_c_probs[pred_bn_clean] * 100.0),
+        "conf_bn_adv": float(bn_a_probs[pred_bn_adv] * 100.0),
+        "infer_ms": float(infer_ms),
         "attacked_cls": attacked_cls,
         "cert_alg2": cert_alg2,
         "cert_lemma2": cert_lemma2,
-        "feat_box": None,
+        "feat_box": pixel_patch_to_feature_box(patch_row, patch_col, patch_px, window_w),
+    }
+
+
+def run_mask_ds_single_image(
+    ds_model,
+    device,
+    img_rgb_192: np.ndarray,
+    band_size: int = 4,
+    win_bands: int = 8,
+    thres: float = 0.0,
+) -> Tuple[np.ndarray, int]:
+    """Chạy suy luận Mask-DS trên 1 ảnh CIFAR-10 (32 dải 6 kênh -> softmax -> Algorithm 1)."""
+    import torch
+
+    pil_32 = Image.fromarray(img_rgb_192).resize((32, 32), Image.Resampling.BICUBIC)
+    arr_32 = np.asarray(pil_32, dtype=np.float32) / 255.0
+    batch = torch.from_numpy(arr_32).unsqueeze(0).to(device)  # (1, 32, 32, 3)
+
+    w_img = batch.shape[2]
+    bands_6ch = []
+    for pos in range(w_img):
+        c1 = torch.zeros_like(batch)
+        c2 = torch.zeros_like(batch)
+        if pos + band_size > w_img:
+            rem = pos + band_size - w_img
+            c1[:, :, pos:] = batch[:, :, pos:]
+            c2[:, :, pos:] = 1.0 - batch[:, :, pos:]
+            c1[:, :, :rem] = batch[:, :, :rem]
+            c2[:, :, :rem] = 1.0 - batch[:, :, :rem]
+        else:
+            c1[:, :, pos : pos + band_size] = batch[:, :, pos : pos + band_size]
+            c2[:, :, pos : pos + band_size] = 1.0 - batch[:, :, pos : pos + band_size]
+        bands_6ch.append(torch.cat((c1.permute(0, 3, 1, 2), c2.permute(0, 3, 1, 2)), dim=1))
+
+    all_bands = torch.cat(bands_6ch, dim=0)  # (32, 6, 32, 32)
+    with torch.no_grad():
+        confs = torch.softmax(ds_model(all_bands), dim=1).detach().cpu().numpy()
+
+    local_ds = confs.reshape(w_img, 1, len(CIFAR10_CLASSES))
+    trace_ds = robust_masking_with_trace(local_ds, thres=thres, window_shape=(win_bands, 1))
+    return local_ds, int(trace_ds["pred_after"])
+
+
+def run_extension_suite_on_image(
+    models_bundle: dict,
+    img_clean_rgb: np.ndarray,
+    true_label: int,
+    thres: float = 0.0,
+    n_bench_runs: int = 15,
+) -> Dict[str, object]:
+    """
+    Chạy trọn bộ 4 thực nghiệm mở rộng trực tiếp trên ảnh đang chọn:
+    - E1: Stress-test cỡ patch (0.4% -> 25.0%) cho Mask-BN-17 (và Mask-DS nếu có ds_cifar.pth)
+    - E2: Over-conservative Mask (Lemma 2: m=6,8,10,12,14 với patch thật w=6)
+    - E3: Đo nóng độ trễ suy luận 1 ảnh (ms/ảnh) trên thiết bị hiện tại
+    - RF: So sánh đánh đổi Receptive Field (BagNet-9 / BagNet-17 / BagNet-33 nếu có)
+    """
+    import time
+    import torch
+
+    device = models_bundle["device"]
+    bagnet17 = models_bundle["bagnet17"]
+    resnet50 = models_bundle["resnet50"]
+    ds_model = models_bundle.get("ds_resnet18")
+    bagnets = models_bundle.get("bagnets", {"BagNet-17": bagnet17})
+
+    mean_t = torch.tensor(CIFAR10_MEAN, device=device, dtype=torch.float32).view(1, 3, 1, 1)
+    std_t = torch.tensor(CIFAR10_STD, device=device, dtype=torch.float32).view(1, 3, 1, 1)
+    x_192 = torch.from_numpy(img_clean_rgb.astype(np.float32) / 255.0).permute(2, 0, 1).unsqueeze(0).to(device)
+    x_norm = (x_192 - mean_t) / std_t
+
+    with torch.no_grad():
+        clean_local_bn17 = bagnet17(x_norm).squeeze(0).detach().cpu().numpy()
+
+    local_ds_32 = None
+    if ds_model is not None:
+        local_ds_32, _ = run_mask_ds_single_image(ds_model, device, img_clean_rgb, band_size=4, win_bands=8, thres=thres)
+
+    # 1. E1: Patch Stress-test (0.4% -> 25.0%)
+    e1_rows = []
+    for p_pct, (p_px, w_bn) in PATCH_PRESETS.items():
+        st_bn = provable_masking_large_mask_fixed(
+            clean_local_bn17, label=true_label, thres=thres, window_shape=(w_bn, w_bn), mask_shape=(w_bn, w_bn)
+        )
+        p_ds, w_ds = DS_PATCH_PRESETS[p_pct]
+        st_ds = None
+        if local_ds_32 is not None:
+            st_ds = provable_masking_large_mask_fixed(
+                local_ds_32, label=true_label, thres=thres, window_shape=(w_ds, 1), mask_shape=(w_ds, 1)
+            )
+        e1_rows.append(
+            {
+                "patch_pct": p_pct,
+                "patch_px": p_px,
+                "w_bn": w_bn,
+                "status_bn": st_bn,
+                "p_ds": p_ds,
+                "w_ds": w_ds,
+                "status_ds": st_ds,
+            }
+        )
+
+    # 2. E2: Over-conservative Mask (Lemma 2, w=6, m=6..14)
+    e2_rows = []
+    e2_coords = {}
+    for m_sz in (6, 8, 10, 12, 14):
+        st_m = provable_masking_large_mask_fixed(
+            clean_local_bn17, label=true_label, thres=thres, window_shape=(6, 6), mask_shape=(m_sz, m_sz)
+        )
+        tr_m = robust_masking_with_trace(clean_local_bn17, thres=thres, window_shape=(m_sz, m_sz))
+        ev_true = float(tr_m["masked_global"][true_label])
+        ev_runner = float(max(tr_m["masked_global"][k] for k in range(len(CIFAR10_CLASSES)) if k != true_label))
+        e2_coords[m_sz] = tr_m["best_coords"][true_label]
+        e2_rows.append(
+            {
+                "mask_size": m_sz,
+                "status": st_m,
+                "margin": ev_true - ev_runner,
+                "pred_clean": int(tr_m["pred_after"]),
+            }
+        )
+
+    # 3. E3: Live single-image latency benchmark
+    def _bench(fn, n_warm=3, n_run=n_bench_runs) -> float:
+        with torch.no_grad():
+            for _ in range(n_warm):
+                fn()
+            if torch.cuda.is_available():
+                torch.cuda.synchronize()
+            t0 = time.perf_counter()
+            for _ in range(n_run):
+                fn()
+            if torch.cuda.is_available():
+                torch.cuda.synchronize()
+            return (time.perf_counter() - t0) / float(n_run) * 1000.0
+
+    latency = {
+        "ResNet-50": _bench(lambda: resnet50(x_norm)),
+        "BagNet-17": _bench(lambda: bagnet17(x_norm).mean(dim=(1, 2))),
+        "Mask-BN-17": _bench(
+            lambda: robust_masking_with_trace(bagnet17(x_norm).squeeze(0).detach().cpu().numpy(), thres=thres, window_shape=(6, 6))
+        ),
+    }
+    if ds_model is not None:
+        latency["Mask-DS"] = _bench(
+            lambda: run_mask_ds_single_image(ds_model, device, img_clean_rgb, band_size=4, win_bands=8, thres=thres)
+        )
+
+    # 4. RF Trade-off across loaded BagNets (patch 2.4% = 30x30)
+    rf_rows = []
+    for bn_name in ("BagNet-9", "BagNet-17", "BagNet-33"):
+        if bn_name not in bagnets:
+            continue
+        m_bn = bagnets[bn_name]
+        rf_sz = BAGNET_RF_MAP[bn_name]
+        w_rf = calc_bagnet_window(30, rf_size=rf_sz, stride=8)
+        with torch.no_grad():
+            loc_t = m_bn(x_norm)
+            probs = torch.softmax(loc_t.mean(dim=(1, 2)), dim=1).squeeze(0).detach().cpu().numpy()
+            loc_np = loc_t.squeeze(0).detach().cpu().numpy()
+        pred_c = int(np.argmax(probs))
+        st_rf = provable_masking_large_mask_fixed(
+            loc_np, label=true_label, thres=thres, window_shape=(w_rf, w_rf), mask_shape=(w_rf, w_rf)
+        )
+        rf_rows.append(
+            {
+                "model": bn_name,
+                "rf_size": f"{rf_sz}×{rf_sz}",
+                "window_w": f"{w_rf}×{w_rf}",
+                "clean_pred": CIFAR10_CLASSES[pred_c],
+                "clean_conf": float(probs[pred_c] * 100.0),
+                "status_24pct": st_rf,
+            }
+        )
+
+    return {
+        "device": str(device),
+        "clean_local_bn17": clean_local_bn17,
+        "e1_rows": e1_rows,
+        "e2_rows": e2_rows,
+        "e2_coords": e2_coords,
+        "latency": latency,
+        "rf_rows": rf_rows,
+        "has_ds": ds_model is not None,
     }
