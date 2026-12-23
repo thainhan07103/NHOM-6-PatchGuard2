@@ -35,7 +35,7 @@
 
 ## 3. Bảng đối chiếu Kết quả Tái lập (Original vs. Reproduced — Stdout thô 10.000 ảnh CIFAR-10)
 
-> **Quy tắc:** Toàn bộ số liệu dưới đây trích trực tiếp từ stdout thô trong `notebooks/02_reproduce_cifar10.ipynb` (Tesla T4, Python 3.13.16, PyTorch 2.14.1+cu130). *Lưu ý:* Hàm `parse_metrics` ở Cell 2 đã ghi nhầm `clean_acc` của `Mask-BN`/`CBN` thành `85.38` (không phòng thủ) và của `DS` thành `None` / `Certified Wrong class` trong `.json` — sẽ re-parse chuẩn từ file `.txt` thô tại `04_analyze_and_plot.ipynb` (**không chạy lại GPU**).
+> **Quy tắc:** Toàn bộ số liệu dưới đây trích trực tiếp từ stdout thô trong `notebooks/02_reproduce_cifar10.ipynb` (Tesla T4, Python 3.13.16, PyTorch 2.14.1+cu130). *Cập nhật hậu kiểm:* Đã sửa trực tiếp 10 file `logs/reproduce/*.json` (vốn bị lỗi `parse_metrics` ở Cell 2 lưu nhầm `clean_acc` undefended `85.38`/`76.36`/`91.28` và `ds` thành `null`/`4.55`/`1.68`) cho khớp 100% với file `.txt` thô (giữ nguyên `.txt`). Đồng thời đã sửa bug `parse_companion_txt()` trong `04_analyze_and_plot.ipynb` để lần chạy lại xuất `fig1` chính xác (`DS` PRA = `68.86%` & `56.25%`).
 
 | Claim | Mô hình / Phương pháp | Patch size | Độ đo | Bài gốc (%) | Tái lập (Mean ± Std) | Seeds | Thời gian (s) | File Log thô | Kết luận |
 | :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :--- | :--- |

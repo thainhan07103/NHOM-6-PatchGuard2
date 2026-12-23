@@ -1,0 +1,6 @@
+method,model,n_runs,gpu_ms_mean,gpu_ms_std,cpu_ms_mean,cpu_ms_std,total_ms_mean,total_ms_std,cpu_overhead_pct
+latency_undefended_resnet50,resnet50,3,8.6745,1.5751,0.0,0.0,8.6745,1.5751,0.0
+latency_undefended_bagnet17,bagnet17,3,9.7335,0.029,0.0,0.0,9.7335,0.029,0.0
+latency_mask_bn,bagnet17,3,9.4365,0.2433,1.822,0.1399,11.2586,0.3831,16.18
+latency_ds,ds_resnet18,3,102.8624,3.3274,0.1564,0.0103,103.0188,3.3372,0.15
+latency_mask_ds,ds_resnet18,3,101.6196,1.4898,0.4831,0.0208,102.1027,1.5106,0.47
