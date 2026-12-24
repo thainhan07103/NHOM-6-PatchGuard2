@@ -429,7 +429,7 @@ Trong pha tái lập (Thuật toán 2), \texttt{Mask-DS} chạy xong 10.000 ản
   \label{fig:e3}
 \end{figure}
 
-Song song đó, nhóm xây dựng notebook và giao diện web demo tương tác (\texttt{05\_demo\_patchguard.ipynb}) minh họa trực tiếp 3 ảnh CIFAR-10 đạt chứng nhận \texttt{Case 2}: một miếng dán PGD $30 \times 30$ (2,4\%) dễ dàng đánh lừa cả \texttt{ResNet-50} lẫn \texttt{BagNet-17} không phòng thủ, nhưng trên bản đồ $22 \times 22$ cụm nhiễu bị cô lập rõ rệt và bị \texttt{DETECT} khoanh trúng khung $6 \times 6$ để xóa về $0$, giúp \texttt{Mask-BN} giữ đúng nhãn 3/3 ảnh đúng như Định lý 1.
+Song song đó, nhóm xây dựng notebook và giao diện web demo tương tác (\texttt{05\_demo\_patchguard.ipynb}) minh họa trực tiếp 3 ảnh CIFAR-10 đạt chứng nhận \texttt{Case 2}: một miếng dán PGD $30 \times 30$ (2,4\%) dễ dàng đánh lừa các mô hình không phòng thủ (\texttt{ResNet-50} hoặc \texttt{BagNet-17}), nhưng trên bản đồ $22 \times 22$ cụm nhiễu bị cô lập rõ rệt và bị \texttt{DETECT} khoanh trúng khung $6 \times 6$ để xóa về $0$, giúp \texttt{Mask-BN} giữ đúng nhãn 3/3 ảnh đúng như Định lý 1.
 
 \subsection{Phân tích nguyên nhân sai khác và ý nghĩa an toàn, bảo mật thực tế}
 \label{sec:discussion}
